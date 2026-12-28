@@ -61,8 +61,11 @@ async def get_set_up(session: SessionDep) -> bool:
     return await site.is_set_up(session)
 
 
-# What a closed campaign's team may still change: their sign-out, and the data protection work.
-OPEN_WHEN_CLOSED = re.compile(r"^/api/(auth/|campaigns/[0-9a-f-]+/data/)")
+# What a closed campaign's team may still change: their sign-out, the data protection work, and the
+# M-Pesa codes that were waiting for confirmation.
+OPEN_WHEN_CLOSED = re.compile(
+    r"^/api/(auth/|campaigns/[0-9a-f-]+/(data/|payments-in/[0-9a-f-]+/(confirm|reject)/))"
+)
 
 
 async def get_current_user(user: SignedInUser, session: SessionDep, request: Request) -> User:

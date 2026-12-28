@@ -13,6 +13,7 @@ from backend.models import (
     Document,
     Event,
     HeroSlide,
+    InboxKind,
     PostKind,
     PostLabel,
     RegistrationCentre,
@@ -22,10 +23,13 @@ from backend.models import (
 from backend.schemas.campaign import PublicEventRead
 from backend.schemas.common import Named
 from backend.schemas.content import DocumentRead, IssueRead, PostRead, SlideRead, VideoRead
+from backend.schemas.inbox import QuestionCreate
 from backend.schemas.site import EMAIL, EMAIL_EXAMPLE
 from backend.schemas.website import Received, Subscribe, Subscribed
-from backend.services import content, geography, home, subscribers
+from backend.services import campaign_page, content, geography, home, inbox, subscribers
+from backend.services.access import workspace_access
 from backend.services.accounts import clean_email
+from backend.services.consent import QUESTION_WORDING
 from backend.services.errors import Refused
 from backend.services.ratelimit import RateLimit
 from backend.services.sms import require_phone
@@ -34,9 +38,11 @@ router = APIRouter(prefix="/website", tags=["website"])
 
 SUBSCRIBES = RateLimit(limit=20, window=3600)
 UNSUBSCRIBES = RateLimit(limit=20, window=3600)
+QUESTIONS = RateLimit(limit=10, window=3600)
 UNSUBSCRIBE_PATH = "/unsubscribe/"
 
 SUBSCRIBED = "Thank you. You will get our news there; the link below unsubscribes you."
+ASKED = "Thank you. The campaign has your question and will answer you there."
 UNSUBSCRIBED = (
     "Received. If this link came with a news sign-up, that contact gets no more news from us."
 )
@@ -104,18 +110,42 @@ async def places(
     return await geography.places(session, County)
 
 
+def _contact(raw: str) -> tuple[str, str]:
+    """A phone or email as typed, checked, with the channel that reaches it."""
+    if "@" not in raw:
+        return require_phone(raw), "sms"
+    email = clean_email(raw)
+    if not EMAIL.match(email):
+        raise Refused(EMAIL_EXAMPLE)
+    return email, "email"
+
+
+@router.post("/questions/", response_model=Received, status_code=status.HTTP_201_CREATED)
+async def ask(payload: QuestionCreate, request: Request, session: SessionDep) -> Received:
+    """A question or an issue for the campaign, put in its inbox."""
+    check(QUESTIONS, request, "Too many questions from this device; try later.")
+    contact, _ = _contact(payload.contact.strip())
+    campaign_id = (await campaign_page.campaign(session)).id
+    access = await workspace_access(session, campaign_id)
+    if not access.open:
+        raise Refused(access.reason)
+    await inbox.add(
+        session,
+        campaign_id,
+        InboxKind.QUESTION,
+        name=payload.name,
+        contact=contact,
+        body=payload.question.strip(),
+        consent_wording=QUESTION_WORDING,
+    )
+    return Received(message=ASKED)
+
+
 @router.post("/subscribe/", response_model=Subscribed, status_code=status.HTTP_201_CREATED)
 async def subscribe(payload: Subscribe, request: Request, session: SessionDep) -> Subscribed:
     """Sign a phone or email up for news; a known contact gets the same answer."""
     check(SUBSCRIBES, request, "Too many sign-ups; try later.")
-    if "@" in payload.contact:
-        contact = clean_email(payload.contact)
-        if not EMAIL.match(contact):
-            raise Refused(EMAIL_EXAMPLE)
-        channel = "email"
-    else:
-        contact = require_phone(payload.contact)
-        channel = "sms"
+    contact, channel = _contact(payload.contact)
     code = await subscribers.subscribe(session, contact, channel)
     await session.commit()
     return Subscribed(message=SUBSCRIBED, unsubscribe_url=f"{UNSUBSCRIBE_PATH}{code}")

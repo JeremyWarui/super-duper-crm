@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.config import get_settings
@@ -22,10 +22,14 @@ from backend.models import (
     User,
 )
 from backend.schemas.site import SANDBOX_PAYBILL
+from backend.services import notices
+from backend.services.access import workspace_access
 from backend.services.audit import record
-from backend.services.clock import as_utc
+from backend.services.clock import NAIROBI, as_utc
+from backend.services.email import send_email
 from backend.services.errors import NotFound, Refused
 from backend.services.paystack import PaystackApi, body
+from backend.services.site import read_settings
 from backend.services.sms import require_phone
 
 CODE = re.compile(r"^[A-Z0-9]{10}$")
@@ -166,7 +170,12 @@ async def start(
     """Record a contribution and, for a prompt, send it to the payer's phone."""
     if not MIN_KES <= amount_kes <= MAX_KES:
         raise Refused(f"Give between KES {MIN_KES} and KES {MAX_KES:,}.")
-    phone = _phone(phone)
+    if campaign_id is not None:
+        access = await workspace_access(session, campaign_id)
+        if not access.open:
+            raise Refused(access.reason)
+    # Cash handed in at the office may come from someone with no M-Pesa number.
+    phone = "" if method is PayInMethod.CASH and not phone.strip() else _phone(phone)
     row = PaymentIn(
         method=method,
         campaign_id=campaign_id,
@@ -189,6 +198,12 @@ async def start(
         if taken is not None:
             raise Refused("That M-Pesa code is already recorded.")
         row.status = PayInStatus.TO_CONFIRM
+        session.add(row)
+    elif method is PayInMethod.CASH:
+        if actor is None:
+            raise Refused("Cash is recorded by the campaign office.")
+        row.decided_by_id, row.decided_at = actor.id, datetime.now(UTC)
+        await _settle(session, row, "")
         session.add(row)
     else:
         provider = get_payin_provider()
@@ -218,7 +233,84 @@ async def start(
         detail={"method": method.value, "amount": amount_kes},
     )
     await session.commit()
+    await _announce(session, row, by_team=actor is not None)
     return row
+
+
+async def _announce(session: AsyncSession, row: PaymentIn, *, by_team: bool = False) -> None:
+    """After a contribution is saved: email its receipt once paid, and tell the leads about one
+    the team did not enter or confirm itself. Commits."""
+    if row.status is PayInStatus.PAID and row.payer_email:
+        site = await read_settings(session)
+        await send_email(
+            session, row.payer_email, f"Your receipt {row.receipt_no}", receipt(row, site.name)
+        )
+        await session.commit()
+    if by_team or row.campaign_id is None:
+        return
+    if row.status not in (PayInStatus.PAID, PayInStatus.TO_CONFIRM):
+        return
+    paid = row.status is PayInStatus.PAID
+    await notices.leads_once(
+        session,
+        row.campaign_id,
+        "New contribution" if paid else "Contribution to confirm",
+        notices.CONTRIBUTIONS_PAGE,
+        detail=f"KES {row.amount_kes:,} from {row.payer_name}",
+    )
+
+
+def receipt(row: PaymentIn, site_name: str) -> str:
+    """The receipt's text."""
+    paid = as_utc(row.paid_at or row.created_at).astimezone(NAIROBI)
+    lines = [
+        site_name,
+        f"Receipt {row.receipt_no}",
+        "",
+        f"Received from {row.payer_name}",
+        f"Amount: KES {row.amount_kes:,}",
+        f"Date: {paid:%d %B %Y}",
+        f"Paid by: {row.method.label}",
+        *([f"M-Pesa code: {row.mpesa_code}"] if row.mpesa_code else []),
+        "",
+        "Thank you for your contribution.",
+    ]
+    return "\n".join(lines)
+
+
+def listed(
+    query: Select, campaign_id: uuid.UUID, status: PayInStatus | str = "", q: str = ""
+) -> Select:
+    """A query on the campaign's contributions, by status and by a payer's name, phone or code."""
+    query = query.where(PaymentIn.campaign_id == campaign_id)
+    if status:
+        query = query.where(PaymentIn.status == status)
+    if needle := q.strip():
+        query = query.where(
+            or_(
+                PaymentIn.payer_name.icontains(needle, autoescape=True),
+                PaymentIn.payer_phone.icontains(needle, autoescape=True),
+                PaymentIn.mpesa_code.icontains(needle, autoescape=True),
+            )
+        )
+    return query
+
+
+async def totals(session: AsyncSession, campaign_id: uuid.UUID, q: str = "") -> dict:
+    """What every matching contribution adds up to, whatever page is on screen."""
+    count = select(func.count(), func.coalesce(func.sum(PaymentIn.amount_kes), 0))
+    paid, paid_kes = (await session.execute(listed(count, campaign_id, PayInStatus.PAID, q))).one()
+    waiting, waiting_kes = (
+        await session.execute(listed(count, campaign_id, PayInStatus.TO_CONFIRM, q))
+    ).one()
+    every, _ = (await session.execute(listed(count, campaign_id, "", q))).one()
+    return {
+        "paid": paid,
+        "paid_kes": paid_kes,
+        "to_confirm": waiting,
+        "to_confirm_kes": waiting_kes,
+        "all": every,
+    }
 
 
 async def _settle(session: AsyncSession, row: PaymentIn, code: str) -> None:
@@ -242,6 +334,7 @@ async def refresh(session: AsyncSession, row: PaymentIn) -> PaymentIn:
             data = await get_payin_provider().check(row.reference)
             if data is not None and await _apply(session, row, data):
                 await session.commit()
+                await _announce(session, row)
     return row
 
 
@@ -285,6 +378,7 @@ async def apply_charge_event(session: AsyncSession, event: str, data: dict) -> b
     if row is None or not await _apply(session, row, data):
         return False
     await session.commit()
+    await _announce(session, row)
     return True
 
 
@@ -304,6 +398,7 @@ async def confirm(session: AsyncSession, row: PaymentIn, *, actor: User) -> Paym
         detail={"code": row.mpesa_code, "amount": row.amount_kes},
     )
     await session.commit()
+    await _announce(session, row, by_team=True)
     return row
 
 

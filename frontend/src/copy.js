@@ -11,7 +11,7 @@ const COPY = {
     { label: "Volunteer", to: "/volunteer" },
   ],
   footer: [
-    { title: "Take part", links: [["Volunteer", "/volunteer"], ["Events", "/events"], ["Contribute", "/contribute"]] },
+    { title: "Take part", links: [["Volunteer", "/volunteer"], ["Events", "/events"], ["Contribute", "/contribute"], ["Ask a question", "/ask"]] },
     { title: "The campaign", links: [["About", "/about"], ["Agenda", "/agenda"]] },
     { title: "Media", links: [["News & statements", "/news"], ["Videos & documents", "/media"]] },
     { title: "Accounts", links: [["Team sign in", "/signin"]] },

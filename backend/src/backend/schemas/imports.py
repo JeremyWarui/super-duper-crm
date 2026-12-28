@@ -5,7 +5,7 @@ from datetime import datetime
 
 from pydantic import Field
 
-from backend.schemas.common import ORMModel, WriteModel
+from backend.schemas.common import ORMModel, WriteModel, consent
 
 # A centre-level boundary file for the whole country is about 3 MB.
 MAX_CSV = 20_000_000
@@ -17,6 +17,13 @@ class ImportUpload(WriteModel):
     csv: str = Field(min_length=1, max_length=MAX_CSV)
     # Check the file and report what it would change, writing nothing.
     dry_run: bool = False
+
+
+class ContactImport(ImportUpload):
+    """A list of contacts, whose sender confirms that everyone on it agreed to be kept."""
+
+    campaign: uuid.UUID
+    consent_given: consent()
 
 
 class ChangeRead(ORMModel):

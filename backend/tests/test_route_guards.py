@@ -42,6 +42,7 @@ PUBLIC_ROUTES = {
     ("GET", "/api/website/posts/{post_ref}/"),
     ("GET", "/api/website/events/"),
     ("GET", "/api/website/events/{event_id}/"),
+    ("POST", "/api/website/questions/"),
     ("POST", "/api/website/subscribe/"),
     ("POST", "/api/website/unsubscribe/{code}/"),
     ("POST", "/api/website/volunteer/withdraw/{code}/"),

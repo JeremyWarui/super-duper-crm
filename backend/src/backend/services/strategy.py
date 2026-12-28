@@ -11,6 +11,7 @@ from backend.models import (
     Campaign,
     Constituency,
     Event,
+    EventStatus,
     Mobilizer,
     OfficeLevel,
     Supporter,
@@ -61,7 +62,7 @@ async def read_strategy(
         unit_key(ward, centre): count
         for ward, centre, count in await session.execute(
             select(Event.ward_id, Event.registration_centre_id, func.count())
-            .where(Event.campaign_id.in_(seen))
+            .where(Event.campaign_id.in_(seen), Event.status != EventStatus.CANCELLED)
             .group_by(Event.ward_id, Event.registration_centre_id)
         )
     }

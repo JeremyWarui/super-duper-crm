@@ -33,6 +33,7 @@ import Supporters from "./pages/campaign/Supporters";
 import Events from "./pages/campaign/Events";
 import Register from "./pages/campaign/Register";
 import Payments from "./pages/campaign/Payments";
+import Inbox from "./pages/campaign/Inbox";
 import Contributions from "./pages/campaign/Contributions";
 import Volunteers from "./pages/campaign/Volunteers";
 import Website from "./pages/campaign/Website";
@@ -60,6 +61,7 @@ export const PAGES = {
   units: Units,
   strategy: Strategy,
   targets: Targets,
+  inbox: Inbox,
   announcements: Announcements,
   calls: Calls,
   notifications: Notifications,
@@ -93,7 +95,8 @@ function Shell({ campaign, role, where }) {
   const { page } = useParams();
   const data = useShellData(campaign, role);
   const { fresh } = workspaceInbox(data, role);
-  const unread = { notifications: fresh.length, announcements: fresh.filter((n) => n.to === "/campaign/announcements").length };
+  const unread = { notifications: fresh.length };
+  for (const key of ["inbox", "announcements", "contributions"]) unread[key] = fresh.filter((n) => n.to === `/campaign/${key}`).length;
   useReadNoticesOn(`/campaign/${page}`, data.notices);
   const phone = useMedia("(max-width: 767px)");
   const areaValue = useMemo(() => ({ area, setArea, wards: data.wards }), [area, data.wards]);

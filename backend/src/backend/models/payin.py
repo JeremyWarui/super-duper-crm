@@ -36,3 +36,8 @@ class PaymentIn(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     decided_by_id: Mapped[uuid.UUID | None] = user_ref()
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+
+    @property
+    def receipt_no(self) -> str:
+        """The number on its receipt; blank until it is paid."""
+        return self.id.hex[:8].upper() if self.status is PayInStatus.PAID else ""

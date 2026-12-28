@@ -71,21 +71,21 @@ export const useEvents = (campaignId) => useFor("events", campaignId, () => api(
 export const useMobilizers = (campaignId) => useFor("mobilizers", campaignId, () => api(`/mobilizers/?campaign=${campaignId}`));
 
 // The contact register, newest first, PAGE_ROWS at a time; `q` matches a name or phone on the server.
-export const useSupporterPages = (campaignId, { q = "", support_level = "" } = {}) =>
+export const useSupporterPages = (campaignId, { q = "", support_level = "", ward = "" } = {}) =>
   useInfiniteQuery({
-    queryKey: ["supporters", campaignId, "pages", q, support_level],
-    queryFn: ({ pageParam }) => api(`/supporters/?${queryOf({ campaign: campaignId, q, support_level, limit: PAGE_ROWS, offset: pageParam })}`),
+    queryKey: ["supporters", campaignId, "pages", q, support_level, ward],
+    queryFn: ({ pageParam }) => api(`/supporters/?${queryOf({ campaign: campaignId, q, support_level, ward, limit: PAGE_ROWS, offset: pageParam })}`),
     initialPageParam: 0,
     getNextPageParam: nextPlain,
     placeholderData: keepPreviousData,
     enabled: !!campaignId,
   });
 
-/** Counts of the register, by level and missing consent, for the same `q`. */
-export const useSupporterCounts = (campaignId, q = "") =>
+/** Counts of the register, by level and missing consent, for the same `q` and `ward`. */
+export const useSupporterCounts = (campaignId, q = "", ward = "") =>
   useQuery({
-    queryKey: ["supporters", campaignId, "summary", q],
-    queryFn: () => api(`/supporters/summary/?${queryOf({ campaign: campaignId, q })}`),
+    queryKey: ["supporters", campaignId, "summary", q, ward],
+    queryFn: () => api(`/supporters/summary/?${queryOf({ campaign: campaignId, q, ward })}`),
     enabled: !!campaignId,
     placeholderData: keepPreviousData,
   });
@@ -135,6 +135,13 @@ export const useScheduleEvent = () =>
     "events", "strategy",
   );
 
+// Move, rename, cancel or bring back an event that is not recorded yet.
+export const useUpdateEvent = () =>
+  useWrite(
+    ({ id, ...body }) => api(`/events/${id}/`, { method: "PATCH", body }),
+    "events", "strategy", "public-events",
+  );
+
 export const useRecordEvent = () =>
   useWrite(
     ({ id, number_reached, number_attended }) =>
@@ -153,11 +160,11 @@ export const useRegisterSupporter = () =>
     "supporters", "strategy",
   );
 
-// Put a supporter at a centre with a target, so they count toward it.
-export const usePlaceSupporter = () =>
+// Correct a contact, or put them at a centre with a target; only the fields sent change.
+export const useUpdateSupporter = () =>
   useWrite(
-    ({ id, registration_centre }) =>
-      api(`/supporters/${id}/`, { method: "PATCH", body: { registration_centre } }),
+    ({ id, ...body }) =>
+      api(`/supporters/${id}/`, { method: "PATCH", body }),
     "supporters", "strategy",
   );
 
@@ -740,6 +747,27 @@ export const useAuditPages = ({ action, actor, since, until }) =>
 /** Every row of a paged list loaded so far, in order. */
 export const rowsOf = (pages, read = (page) => page) => (pages?.pages || []).flatMap(read);
 
+// ---- the inbox: questions, volunteers and replies to texts --------------------
+export const useInboxPages = (campaignId, status) =>
+  useInfiniteQuery({
+    queryKey: ["inbox", campaignId, status],
+    queryFn: ({ pageParam }) => api(`/campaigns/${campaignId}/inbox/?${queryOf({ status, limit: PAGE_ROWS, offset: pageParam })}`),
+    initialPageParam: 0,
+    getNextPageParam: nextPlain,
+  });
+
+export const useUpdateInbox = (campaignId) =>
+  useWrite(({ id, ...body }) => api(`/campaigns/${campaignId}/inbox/${id}/`, { method: "PATCH", body }), "inbox", "weekly");
+
+export const useDeleteInbox = (campaignId) =>
+  useWrite((id) => api(`/campaigns/${campaignId}/inbox/${id}/`, { method: "DELETE" }), "inbox", "weekly");
+
+export const useAskQuestion = () =>
+  useMutation({ mutationFn: (body) => api("/website/questions/", { method: "POST", body, anonymous: true }) });
+
+/** The last 7 days beside the 7 before; money in it, so only for those who see contributions. */
+export const useWeekly = (campaignId) => useFor("weekly", campaignId, () => api(`/campaigns/${campaignId}/weekly/`));
+
 // ---- the campaign's volunteers ----------------------------------------------
 // The private link that takes a volunteer off the campaign's list.
 export const useVolunteerWithdraw = () =>
@@ -930,6 +958,10 @@ export function useRunImport() {
   });
 }
 
+// The campaign's own list of contacts, checked first with `dry_run`.
+export const useImportContacts = () =>
+  useWrite((body) => api("/supporters/import/", { method: "POST", body }), "supporters", "strategy");
+
 // A turnout scenario tried on the server; nothing is saved. Without a scenario, the set one.
 export const useTargetsPreview = (campaignId, scenario, county) =>
   useQuery({
@@ -1047,11 +1079,27 @@ export const usePayment = (reference) =>
   });
 
 // The campaign's list of money paid in.
-export const usePaymentsIn = (campaignId, status) =>
-  useQuery({
-    queryKey: ["payments-in", campaignId, status],
-    queryFn: () => api(`/campaigns/${campaignId}/payments-in/?status=${status}`),
+export const usePaymentsInPages = (campaignId, { status = "", q = "" }) =>
+  useInfiniteQuery({
+    queryKey: ["payments-in", campaignId, "pages", status, q],
+    queryFn: ({ pageParam }) => api(`/campaigns/${campaignId}/payments-in/?${queryOf({ status, q, limit: PAGE_ROWS, offset: pageParam })}`),
+    initialPageParam: 0,
+    getNextPageParam: nextPlain,
+    placeholderData: keepPreviousData,
   });
+
+/** What every contribution matching `q` adds up to, whatever is on screen. */
+export const usePaymentsInTotals = (campaignId, q = "") =>
+  useQuery({
+    queryKey: ["payments-in", campaignId, "totals", q],
+    queryFn: () => api(`/campaigns/${campaignId}/payments-in/totals/?${queryOf({ q })}`),
+    placeholderData: keepPreviousData,
+  });
+
+export const exportPaymentsIn = (campaignId) => download(`/campaigns/${campaignId}/payments-in/export/`, "contributions.csv");
+
+export const useRecordCash = (campaignId) =>
+  useWrite((body) => api(`/campaigns/${campaignId}/payments-in/cash/`, { method: "POST", body }), "payments-in", "weekly");
 
 export const useDecidePaymentIn = (campaignId) =>
   useWrite(

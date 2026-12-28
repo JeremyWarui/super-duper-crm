@@ -20,6 +20,7 @@ from backend.models import (
     Supporter,
     User,
 )
+from backend.services import inbox
 from backend.services.audit import record
 from backend.services.errors import Refused
 from backend.services.sms import (
@@ -354,12 +355,7 @@ async def apply_report(
 async def opt_out(session: AsyncSession, phone: str, source: str) -> uuid.UUID | None:
     """Stop texting this number from the campaign that last texted it, or from the whole
     installation when no campaign has; returns that campaign. The caller commits."""
-    campaign_id = await session.scalar(
-        select(SmsLog.campaign_id)
-        .where(SmsLog.phone == phone)
-        .order_by(SmsLog.created_at.desc())
-        .limit(1)
-    )
+    campaign_id = await _last_texted_by(session, phone)
     exists = await session.scalar(
         select(SmsOptOut.id).where(
             SmsOptOut.phone == phone,
@@ -402,4 +398,23 @@ async def receive(session: AsyncSession, provider_id: str, sender: str, to: str,
     if action == "opted_out" and normalise_phone(sender):
         await opt_out(session, phone, "stop")
     await session.commit()
+    if action == "none":
+        await _to_inbox(session, phone, body[:1000])
     return action
+
+
+async def _to_inbox(session: AsyncSession, phone: str, body: str) -> None:
+    """A reply that is not a STOP goes to the campaign that last texted the number, under the
+    name its register has for it."""
+    campaign_id = await _last_texted_by(session, phone)
+    name = await session.scalar(select(Supporter.full_name).where(Supporter.phone == phone))
+    await inbox.add_text(session, campaign_id, phone, name or "", body)
+
+
+async def _last_texted_by(session: AsyncSession, phone: str) -> uuid.UUID | None:
+    return await session.scalar(
+        select(SmsLog.campaign_id)
+        .where(SmsLog.phone == phone)
+        .order_by(SmsLog.created_at.desc())
+        .limit(1)
+    )

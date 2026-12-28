@@ -28,11 +28,12 @@ from backend.schemas.campaign import (
     EventRead,
     EventRecord,
     EventSignups,
+    EventUpdate,
     EventWebsite,
     InviteRecipient,
 )
 from backend.services import messages, sms_queue, texting
-from backend.services.errors import Forbidden
+from backend.services.errors import Forbidden, Refused
 from backend.services.permissions import reach, refusal
 from backend.services.sms import get_sms_provider, parts_of
 
@@ -128,6 +129,24 @@ async def create_event(payload: EventCreate, session: SessionDep, user: Writer) 
         image_url=payload.image_url,
     )
     session.add(event)
+    await session.commit()
+    return await load(session, Event, event.id, LOADED)
+
+
+@router.patch("/{event_id}/", response_model=EventRead)
+async def update_event(
+    event_id: uuid.UUID, payload: EventUpdate, session: SessionDep, user: Writer
+) -> Event:
+    """Move, rename, cancel or bring back an event that has not been recorded. A cancelled event
+    leaves the website and takes no sign-ups."""
+    event = await require_visible(session, user, Event, event_id, "event", "events.write", LOADED)
+    if event.status is EventStatus.DONE:
+        raise Refused("This event is done: its attendance is recorded.")
+    fields = payload.model_dump(exclude_unset=True)
+    if "status" in fields:
+        fields["status"] = EventStatus(fields["status"])
+    for name, value in fields.items():
+        setattr(event, name, value)
     await session.commit()
     return await load(session, Event, event.id, LOADED)
 

@@ -2,7 +2,7 @@
 // `?amount=` (from the chip-in buttons) opens the dialog with that amount chosen.
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useSite } from "@/api/hooks";
+import { usePayOptions, useSite } from "@/api/hooks";
 import PayDialog from "@/components/PayDialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -12,9 +12,17 @@ import PageHead from "@/components/PageHead";
 export default function Contribute() {
   const site = useSite().data;
   const copy = useCopy();
+  const closed = usePayOptions().data?.open === false;
   const [params] = useSearchParams();
   const asked = Number(params.get("amount")) || 0;
   const [giving, setGiving] = useState(asked > 0);
+  if (closed) {
+    return (
+      <div className="site-container py-12">
+        <PageHead title="Contribute" lead="This campaign has closed and takes no more contributions. Thank you to everyone who gave." />
+      </div>
+    );
+  }
   const instructions = site?.payment_instructions?.trim();
   return (
     <div className="site-container py-12">

@@ -44,7 +44,7 @@ export default function Mobilizers({ campaign, role, onModal }) {
           <Card variant="outline" className="min-w-0 gap-3">
             <CardTitle>Everyone</CardTitle>
             <Table stack minWidth={560}>
-              <THead><TR><TH>Name</TH><TH>{Noun}</TH><TH>Phone</TH><TH /></TR></THead>
+              <THead><TR><TH>Name</TH><TH>{Noun}</TH><TH>Phone</TH><TH align="right">Contacts</TH><TH align="right">This week</TH><TH /></TR></THead>
               <TBody>
                 {people.map((m) => (
                   <TR key={m.id}>
@@ -56,6 +56,8 @@ export default function Mobilizers({ campaign, role, onModal }) {
                     </TD>
                     <TD className={workplace(m) ? undefined : "text-muted-foreground"}>{workplace(m) || `No ${noun} yet`}</TD>
                     <TD className="text-muted-foreground tabular-nums">{m.phone || "None"}</TD>
+                    <TD numeric>{fmt(m.contacts)}</TD>
+                    <TD numeric>{fmt(m.contacts_week)}</TD>
                     <TD align="right">
                       <div className="flex justify-end gap-2">
                         <Button size="sm" variant="quiet" onClick={() => onModal({ type: "assign-work", member: { role: "mobilizer", id: m.id } })} aria-label={`Assign work to ${m.full_name}`}>Assign work</Button>

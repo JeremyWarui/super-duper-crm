@@ -92,6 +92,7 @@ def fresh_rate_limits() -> None:
         aspirant_site,
         auth,
         join,
+        pay,
         team_signup,
         volunteer_withdraw,
         website,
@@ -111,6 +112,8 @@ def fresh_rate_limits() -> None:
     join.WITHDRAWALS._hits.clear()
     website.SUBSCRIBES._hits.clear()
     website.UNSUBSCRIBES._hits.clear()
+    website.QUESTIONS._hits.clear()
+    pay.STARTS._hits.clear()
 
 
 @pytest.fixture(autouse=True, scope="session")

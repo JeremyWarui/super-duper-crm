@@ -19,11 +19,13 @@ const DAY = { weekday: "long", day: "numeric", month: "long", year: "numeric" };
 function eventMessage(e) {
   const when = [formatDay(e.scheduled_date, DAY), eventTime(e.scheduled_date)].filter(Boolean).join(", ");
   const where = [e.venue, e.ward_name].filter(Boolean).join(", ");
-  return [`📢 *${e.title || e.ward_name}*`, when && `🗓 ${when}`, where && `📍 ${where}`].filter(Boolean).join("\n");
+  const name = e.title || e.ward_name;
+  return [e.status === "cancelled" ? `❌ *Cancelled: ${name}*` : `📢 *${name}*`, when && `🗓 ${when}`, where && `📍 ${where}`].filter(Boolean).join("\n");
 }
 
 /** The event's page once it is on the website, else its sign-up link while that is open. */
 function eventLink(e) {
+  if (e.status === "cancelled") return "";
   if (e.published) return linkTo(`/events/${e.id}`);
   return e.signup_code && e.signups_open ? linkTo(`/join/${e.signup_code}`) : "";
 }
@@ -34,7 +36,7 @@ function asAnnouncement(message, link) {
   return { title: title.slice(0, 120), body: [...rest, link.trim()].filter(Boolean).join("\n") || title };
 }
 
-export default function ShareModal({ event, created, campaign, role, onClose }) {
+export default function ShareModal({ event, saved, campaign, role, onClose }) {
   const alert = useSendAnnouncement(campaign.id);
   // A coordinator announces to one ward, so only with an event to take it from.
   const alerts = SENDERS.includes(role) && (role !== "coordinator" || event);
@@ -46,7 +48,7 @@ export default function ShareModal({ event, created, campaign, role, onClose }) 
   const ready = message.trim() && (event || link.trim());
   const sent = alert.data;
   return (
-    <Dialog title={created ? "Event scheduled" : event ? "Share event" : "Share a post"} description="Pick the group in WhatsApp, then tap send. For a channel, copy the message and paste it there." onClose={onClose}>
+    <Dialog title={saved || (event ? "Share event" : "Share a post")} description="Pick the group in WhatsApp, then tap send. For a channel, copy the message and paste it there." onClose={onClose}>
       <Field label="Message"><Textarea rows={5} value={message} onChange={(e) => setMessage(e.target.value)} /></Field>
       <Field label={event ? "Link (optional)" : "Link"}>
         <Input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://www.tiktok.com/…" />
@@ -55,7 +57,7 @@ export default function ShareModal({ event, created, campaign, role, onClose }) 
       <ErrorText error={alert.error} />
       {sent && <p role="status" className="font-semibold">Sent to {plural(sent.announcement.recipients, "person", "people")}; {plural(sent.alerted, "phone")} alerted.</p>}
       <FormActions>
-        <Button variant="quiet" onClick={onClose}>{created ? "Not now" : "Close"}</Button>
+        <Button variant="quiet" onClick={onClose}>{saved ? "Not now" : "Close"}</Button>
         <Button variant="quiet" disabled={!ready} onClick={() => copy(text)}>{copied ? "Copied" : "Copy message"}</Button>
         {alerts && <Button variant="outline" loading={alert.isPending} disabled={!ready || alert.isPending || !!sent} onClick={() => alert.mutate({ ...asAnnouncement(message, link), ...place })}>{sent ? "Team alerted" : "Alert the team"}</Button>}
         {ready

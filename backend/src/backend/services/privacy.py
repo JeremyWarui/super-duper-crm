@@ -31,7 +31,7 @@ from backend.models import (
     VolunteerStatus,
 )
 from backend.schemas.privacy import DataRequestCreate, DataRequestUpdate
-from backend.services import texting
+from backend.services import inbox, texting
 from backend.services.access import READ_ONLY
 from backend.services.audit import record
 from backend.services.errors import Refused, refuse_erased
@@ -76,6 +76,7 @@ async def _forget_texts(session: AsyncSession, campaign_id: uuid.UUID, phone: st
     """Blank the number on the texts this register sent; the counts of texts stay."""
     if not phone:
         return
+    await inbox.forget(session, campaign_id, phone)
     where = (SmsLog.phone == phone) & (SmsLog.campaign_id == campaign_id)
     await session.execute(
         update(SmsLog).where(where).values(phone="").execution_options(synchronize_session=False)
@@ -117,6 +118,7 @@ async def erase_supporter(session: AsyncSession, supporter: Supporter, *, actor:
     await _forget_texts(session, supporter.campaign_id, supporter.phone)
     supporter.full_name = ERASED
     supporter.phone = ""
+    supporter.notes = ""
     supporter.withdraw_code = None
     supporter.erased_at = _now()
     _audit(session, actor, "supporter", supporter.id, supporter.campaign_id)
@@ -371,9 +373,10 @@ async def erase_supporters(session: AsyncSession, campaign: Campaign, *, actor: 
     erased = await session.execute(
         update(Supporter)
         .where(Supporter.campaign_id == campaign.id, Supporter.erased_at.is_(None))
-        .values(full_name=ERASED, phone="", withdraw_code=None, erased_at=_now())
+        .values(full_name=ERASED, phone="", notes="", withdraw_code=None, erased_at=_now())
         .execution_options(synchronize_session=False)
     )
+    await inbox.forget(session, campaign.id)
     campaign.supporters_erased_at = _now()
     record(
         session,

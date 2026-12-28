@@ -20,6 +20,7 @@ import ForgotPassword from "./pages/public/ForgotPassword";
 import SetPassword from "./pages/public/SetPassword";
 import TeamSignup from "./pages/public/TeamSignup";
 import Contribute from "./pages/public/Contribute";
+import Ask from "./pages/public/Ask";
 import Privacy from "./pages/public/Privacy";
 import Unsubscribe from "./pages/public/Unsubscribe";
 import Issue from "./pages/public/Issue";
@@ -104,6 +105,7 @@ const ROUTES = [
   ["/events", () => page(<Events />)],
   ["/events/:id", () => page(<EventPage />)],
   ["/contribute", () => page(<Contribute />)],
+  ["/ask", () => page(<Ask />)],
   ["/privacy", () => page(<Privacy />)],
   ["/unsubscribe/:code", () => page(<Unsubscribe />)],
   ["/issues/:id", () => page(<Issue />)],

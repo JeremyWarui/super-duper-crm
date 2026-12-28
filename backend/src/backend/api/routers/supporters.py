@@ -26,11 +26,13 @@ from backend.schemas.campaign import (
     ConsentWording,
     SupporterCounts,
     SupporterCreate,
-    SupporterPlace,
     SupporterRead,
+    SupporterUpdate,
 )
+from backend.schemas.imports import ContactImport, ImportReportRead
 from backend.security import new_withdraw_code
-from backend.services import privacy
+from backend.services import imports, privacy, texting
+from backend.services.audit import record
 from backend.services.consent import SMS_WORDING, WORDING, ConsentChannel
 from backend.services.errors import PHONE_ON_REGISTER, NotFound, Refused, refuse_erased
 from backend.services.sms import normalise_phone
@@ -38,6 +40,8 @@ from backend.services.sms import normalise_phone
 router = APIRouter(prefix="/supporters", tags=["supporters"])
 Reader = Annotated[User, Depends(require("supporters.read"))]
 Writer = Annotated[User, Depends(require("supporters.write"))]
+# Importing a list is for the candidate and the manager.
+Lead = Annotated[User, Depends(require("supporters.write", whole=True))]
 
 # The most rows one call returns.
 PAGE_MAX = 200
@@ -60,8 +64,10 @@ async def _visible_rows(
     return _own_only(scoped_statement, user)
 
 
-def _matching(statement: Select, q: str | None) -> Select:
-    """Rows whose name or phone contains `q`, ignoring case."""
+def _matching(statement: Select, q: str | None, ward: uuid.UUID | None) -> Select:
+    """Rows in `ward` whose name or phone contains `q`, ignoring case."""
+    if ward is not None:
+        statement = statement.where(Supporter.ward_id == ward)
     needle = (q or "").strip()
     if not needle:
         return statement
@@ -78,12 +84,13 @@ async def list_supporters(
     user: Reader,
     campaign: uuid.UUID | None = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
+    ward: uuid.UUID | None = None,
     support_level: SupportLevel | None = None,
     limit: Annotated[int, Query(ge=1, le=PAGE_MAX)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[Supporter]:
     """Newest first, `limit` rows at a time."""
-    statement = _matching(await _visible_rows(session, user, select(Supporter), campaign), q)
+    statement = _matching(await _visible_rows(session, user, select(Supporter), campaign), q, ward)
     if support_level is not None:
         statement = statement.where(Supporter.support_level == support_level)
     statement = statement.order_by(Supporter.created_at.desc(), Supporter.id)
@@ -96,6 +103,7 @@ async def count_supporters(
     user: Reader,
     campaign: uuid.UUID | None = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
+    ward: uuid.UUID | None = None,
 ) -> SupporterCounts:
     level = Supporter.support_level
     counts = select(
@@ -104,7 +112,7 @@ async def count_supporters(
         func.count().filter(level == SupportLevel.UNDECIDED),
         func.count().filter(Supporter.consent_given.is_(False)),
     ).select_from(Supporter)
-    statement = _matching(await _visible_rows(session, user, counts, campaign), q)
+    statement = _matching(await _visible_rows(session, user, counts, campaign), q, ward)
     total, supporters, undecided, missing = (await session.execute(statement)).one()
     return SupporterCounts(
         total=total, supporters=supporters, undecided=undecided, consent_missing=missing
@@ -176,10 +184,11 @@ async def register_supporter(
 
 
 @router.patch("/{supporter_id}/", response_model=SupporterRead)
-async def place_supporter(
-    supporter_id: uuid.UUID, payload: SupporterPlace, session: SessionDep, user: Writer
+async def update_supporter(
+    supporter_id: uuid.UUID, payload: SupporterUpdate, session: SessionDep, user: Writer
 ) -> Supporter:
-    """Put a supporter at a registration centre in their ward, in a race counted by centre."""
+    """Correct a contact: their name, phone, support level, place or notes. A mobilizer changes
+    only the contacts they signed up."""
     supporter = await require_visible(
         session, user, Supporter, supporter_id, "supporter", "supporters.write"
     )
@@ -188,16 +197,71 @@ async def place_supporter(
         user.mobilizer_profile.id if user.mobilizer_profile else NOBODY
     ):
         raise NotFound("No such supporter.")
-    campaign = await require_visible_campaign(session, user, supporter.campaign_id)
-    if campaign.operational_grain is not OperationalGrain.CENTRE:
-        raise Refused("Only an MCA race files contacts per centre.")
-    await require_ward_in_campaign(
-        session, campaign, supporter.ward_id, payload.registration_centre
+    fields = payload.model_dump(exclude_unset=True)
+    if "ward" in fields or "registration_centre" in fields:
+        await _move(session, user, supporter, fields)
+    if "phone" in fields:
+        fields["phone"] = await _new_phone(session, supporter, fields["phone"])
+    for name in ("full_name", "phone", "support_level", "notes"):
+        if name in fields:
+            setattr(supporter, name, fields[name])
+    record(
+        session,
+        actor=user,
+        action="supporter.update",
+        subject_type="supporter",
+        subject_id=supporter.id,
+        campaign_id=supporter.campaign_id,
+        detail={"fields": sorted(fields)},
     )
-    await require_targeted_centre(session, campaign, payload.registration_centre)
-    await require_in_area(
-        session, user, "supporters.write", supporter.ward_id, payload.registration_centre
-    )
-    supporter.registration_centre_id = payload.registration_centre
     await session.commit()
     return supporter
+
+
+async def _move(session: SessionDep, user: User, supporter: Supporter, fields: dict) -> None:
+    """File a contact under another ward, or a centre in an MCA race."""
+    campaign = await require_visible_campaign(session, user, supporter.campaign_id)
+    ward_id = fields.get("ward", supporter.ward_id)
+    centre_id = fields.get("registration_centre")
+    if campaign.operational_grain is not OperationalGrain.CENTRE:
+        if centre_id is not None:
+            raise Refused("Only an MCA race files contacts per centre.")
+    elif centre_id is None:
+        raise Refused("In an MCA race this happens at a registration centre; pick one.")
+    await require_ward_in_campaign(session, campaign, ward_id, centre_id)
+    await require_targeted_centre(session, campaign, centre_id)
+    await require_in_area(session, user, "supporters.write", ward_id, centre_id)
+    supporter.ward_id, supporter.registration_centre_id = ward_id, centre_id
+
+
+async def _new_phone(session: SessionDep, supporter: Supporter, raw: str) -> str:
+    """The number as stored, once nobody else on the register has it. Someone who stopped texts
+    on the old number is not texted on the new one."""
+    phone = normalise_phone(raw) or raw.strip()
+    if phone == supporter.phone:
+        return phone
+    if phone and await session.scalar(
+        select(Supporter.id).where(
+            Supporter.campaign_id == supporter.campaign_id, Supporter.phone == phone
+        )
+    ):
+        raise Refused(PHONE_ON_REGISTER)
+    if await texting.opted_out(session, supporter.campaign_id, [supporter.phone]):
+        supporter.sms_consent = False
+    return phone
+
+
+@router.post("/import/", response_model=ImportReportRead)
+async def import_supporters(
+    payload: ContactImport, session: SessionDep, user: Lead
+) -> imports.ImportReport:
+    """Add a list of contacts from CSV; a dry run reports what it would add and writes nothing."""
+    campaign = await require_visible_campaign(session, user, payload.campaign)
+    return await imports.import_contacts(
+        session,
+        campaign,
+        payload.csv,
+        filename=payload.filename,
+        actor=user,
+        dry_run=payload.dry_run,
+    )

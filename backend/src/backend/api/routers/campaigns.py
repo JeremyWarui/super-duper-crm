@@ -16,9 +16,15 @@ from backend.api.scope import (
     visible_campaign_ids,
 )
 from backend.models import Campaign, User, VolunteerProfile, VolunteerStatus
-from backend.schemas.campaign import CampaignRead, CampaignSignups, EventSignups, SetupSummary
+from backend.schemas.campaign import (
+    CampaignRead,
+    CampaignSignups,
+    EventSignups,
+    SetupSummary,
+    WeekRead,
+)
 from backend.schemas.candidates import CampaignVolunteerRead, CampaignVolunteerUpdate
-from backend.services import campaign_volunteers
+from backend.services import campaign_volunteers, weekly
 from backend.services.campaigns import CAMPAIGN_NAMES
 from backend.services.targets import refresh_targets
 
@@ -27,6 +33,7 @@ router = APIRouter(prefix="/campaigns", tags=["campaigns"])
 SignupsWriter = Annotated[User, Depends(require("supporters.write", whole=True))]
 TargetsWriter = Annotated[User, Depends(require("targets.write"))]
 VolunteerReader = Annotated[User, Depends(require("volunteers.read"))]
+Treasurer = Annotated[User, Depends(require("contributions.read"))]
 VolunteerWriter = Annotated[User, Depends(require("volunteers.write"))]
 
 
@@ -126,3 +133,11 @@ async def update_volunteer(
         actor=user,
         area=await area_of(session, user, "volunteers.write"),
     )
+
+
+@router.get("/{campaign_id}/weekly/", response_model=WeekRead)
+async def weekly_summary(
+    session: SessionDep, user: Treasurer, campaign: VisibleCampaign
+) -> WeekRead:
+    """The week in figures; it shows money, so it is for those who see contributions."""
+    return await weekly.summary(session, campaign.id)

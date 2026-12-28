@@ -20,7 +20,7 @@ describe("the contributions list", () => {
     const user = userEvent.setup();
     signIn("manager");
     const calls = stubApi({
-      "GET /campaigns/c1/payments-in/?status=to_confirm": [ROW],
+      "GET /campaigns/c1/payments-in/?status=to_confirm&limit=50&offset=0": [ROW],
       "POST /campaigns/c1/payments-in/p1/confirm/": { ...ROW, status: "paid" },
     });
     renderApp(<PaymentsInTable campaignId="c1" />);

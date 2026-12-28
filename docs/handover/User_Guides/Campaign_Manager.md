@@ -31,7 +31,7 @@ Press your name at the top right, then **Sign out**.
 
 - **Plan:** Overview, Strategy, Targets, Wards
 - **Field:** Events, Mobilizers, Agents, Assignments, Contacts, Volunteers
-- **Reach out:** Messages, Calls
+- **Reach out:** Public inbox, Announcements, Messages, Calls
 - **People:** Team, Sign-ups, Personal data
 - **Money:** Payments, Contributions
 - **Website:** Website and Settings
@@ -86,6 +86,36 @@ campaign."
    the count, then **Send**. It joins the texting queue below.
 5. **Sign-up QR** shows a code people scan to sign up as supporters. **Print** prints it.
    **Close sign-ups** stops it working.
+6. **Edit** changes the title, venue, date or time. **Cancel event** takes it off the website.
+   Either way you can then share the news on WhatsApp or alert the team.
+7. **Share** sends an event to WhatsApp; **Share a post** does the same for a link such as a TikTok.
+
+### Keep contacts up to date
+
+1. On **Contacts** press **Edit** to change a name, phone, support level, ward or notes. Moving
+   someone to **Supporter** counts toward your target at once.
+2. The **Area** picker at the top narrows the list to one ward.
+3. **Import list** adds a spreadsheet saved as CSV, with the columns name, phone and ward. Tick that
+   everyone agreed, press **Check file**, then **Import contacts**.
+
+### Answer the public
+
+1. Open **Public inbox**. It holds questions from the website, new volunteers and replies to texts.
+2. Pick **Who answers**. They get a notice and see only what you give them.
+3. Use **Call**, **WhatsApp** or **Email**, write a **Note**, then press **Mark answered**.
+
+### Handle contributions
+
+1. Open **Contributions**. **To confirm** lists M-Pesa codes to check against your statement: press
+   **Confirm** or **Reject**.
+2. **Record cash** enters money brought to the office.
+3. **Receipt** shows a numbered receipt to print. It is also emailed when the giver left an address.
+4. **Export CSV** downloads every contribution.
+
+### Report the week
+
+On **Overview**, **This week** compares the last 7 days with the 7 before. Press **Copy summary** or
+**Share on WhatsApp** to send it to the candidate.
 
 ### Give paid work and pay for it
 

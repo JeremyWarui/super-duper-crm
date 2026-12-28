@@ -59,6 +59,8 @@ class Supporter(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         choice_type(SupportLevel, "support_level"), default=SupportLevel.UNDECIDED
     )
 
+    notes: Mapped[str] = mapped_column(Text, default="", server_default="")
+
     # Consent to hold their data, required by the Data Protection Act 2019.
     consent_given: Mapped[bool] = mapped_column(Boolean, default=False)
     # The channel they signed up through and the wording shown there; None for older rows.

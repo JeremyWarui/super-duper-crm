@@ -9,7 +9,7 @@ from pydantic import AfterValidator, Field, model_validator
 from backend.config import get_settings
 from backend.schemas.common import ORMModel, WriteModel, plain_text
 from backend.services.branding import INK, MIN_CONTRAST, WHITE, contrast
-from backend.services.consent import SUBSCRIBE_WORDING
+from backend.services.consent import QUESTION_WORDING, SUBSCRIBE_WORDING
 
 # Safaricom's test Paybill: fine for practice, never a place for real money.
 SANDBOX_PAYBILL = "174379"
@@ -91,6 +91,7 @@ class SiteSettingsRead(ORMModel):
     updated_at: datetime
     # The news sign-up's consent label; the server records this same text.
     subscribe_consent_wording: str = SUBSCRIBE_WORDING
+    question_consent_wording: str = QUESTION_WORDING
 
 
 class SiteSettingsUpdate(SiteIdentity):

@@ -9,9 +9,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from backend.db.session import move_row
-from backend.models import Campaign, RegistrationCentre, User, VolunteerProfile, VolunteerStatus
+from backend.models import (
+    Campaign,
+    InboxKind,
+    RegistrationCentre,
+    User,
+    VolunteerProfile,
+    VolunteerStatus,
+)
 from backend.schemas.candidates import CampaignVolunteerUpdate, CandidateVolunteerCreate
 from backend.security import new_withdraw_code
+from backend.services import inbox
 from backend.services.audit import record
 from backend.services.consent import CAMPAIGN_VOLUNTEER_WORDING
 from backend.services.errors import NotFound, Refused, refuse_erased, refuse_unlisted_move
@@ -141,6 +149,7 @@ async def update_volunteer(
         old = profile.status
         check_move(old, to)
         await write_status(session, profile, old, status=to)
+        await inbox.volunteer_seen(session, profile.id)
         audit(
             session, profile, "volunteer.status", {"from": old.value, "to": to.value}, actor=actor
         )
@@ -183,27 +192,27 @@ async def sign_up(
         )
     )
     if known is None:
-        session.add(
-            VolunteerProfile(
-                campaign_id=campaign.id,
-                first_name=payload.first_name,
-                last_name=payload.last_name,
-                phone=phone,
-                email=payload.email,
-                ward_id=payload.ward,
-                registration_centre_id=payload.registration_centre,
-                profession=payload.profession,
-                profession_other=payload.profession_other,
-                interests=[a.value for a in payload.areas],
-                interest_other=payload.area_other,
-                preferred_contact=payload.preferred_contact,
-                consent_wording=CAMPAIGN_VOLUNTEER_WORDING,
-                consent_at=datetime.now(UTC),
-                withdraw_code=code,
-            )
+        profile = VolunteerProfile(
+            campaign_id=campaign.id,
+            first_name=payload.first_name,
+            last_name=payload.last_name,
+            phone=phone,
+            email=payload.email,
+            ward_id=payload.ward,
+            registration_centre_id=payload.registration_centre,
+            profession=payload.profession,
+            profession_other=payload.profession_other,
+            interests=[a.value for a in payload.areas],
+            interest_other=payload.area_other,
+            preferred_contact=payload.preferred_contact,
+            consent_wording=CAMPAIGN_VOLUNTEER_WORDING,
+            consent_at=datetime.now(UTC),
+            withdraw_code=code,
         )
+        session.add(profile)
         try:
-            await session.commit()
+            await session.flush()
+            await inbox.add(session, campaign.id, InboxKind.VOLUNTEER, volunteer_id=profile.id)
         except IntegrityError:
             await session.rollback()  # the same phone signed up a moment ago
     return code

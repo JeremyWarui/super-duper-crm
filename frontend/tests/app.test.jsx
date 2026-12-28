@@ -44,7 +44,7 @@ const LEAD = {
   ...INBOX,
   Plan: ["Overview", "Strategy", "Targets", "Wards"],
   Field: ["Events", "Mobilizers", "Agents", "Assignments", "Contacts", "Volunteers"],
-  "Reach out": ["Announcements", "Messages", "Calls"],
+  "Reach out": ["Public inbox", "Announcements", "Messages", "Calls"],
   People: ["Team", "Sign-ups", "Personal data"],
   Money: ["Payments", "Contributions"],
   Website: ["Website", "Settings"],
@@ -57,9 +57,9 @@ describe("what each role is shown", () => {
     [
       "coordinator",
       "Coordinator",
-      { ...INBOX, Plan: ["Overview", "Strategy", "Wards"], Field: LEAD.Field, "Reach out": ["Announcements", "Messages", "Calls"], People: ["Sign-ups"], Money: ["Payments"] },
+      { ...INBOX, Plan: ["Overview", "Strategy", "Wards"], Field: LEAD.Field, "Reach out": ["Public inbox", "Announcements", "Messages", "Calls"], People: ["Sign-ups"], Money: ["Payments"] },
     ],
-    ["comms", "Comms officer", { ...INBOX, Plan: ["Targets"], Field: ["Events"], "Reach out": ["Announcements", "Messages", "Calls"], Website: ["Website", "Settings"] }],
+    ["comms", "Comms officer", { ...INBOX, Plan: ["Targets"], Field: ["Events"], "Reach out": ["Public inbox", "Announcements", "Messages", "Calls"], Website: ["Website", "Settings"] }],
     ["mobilizer", "Mobilizer", { ...INBOX, "My work": ["My events", "Add contact", "My contacts", "My payments", "Announcements"] }],
     ["agent", "Agent", { ...INBOX, "My work": ["My centre", "My events", "My payments", "Announcements"] }],
   ])("gives a %s exactly their groups", async (role, label, expected) => {

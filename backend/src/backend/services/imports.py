@@ -1,4 +1,4 @@
-"""Boundary and voter register imports from CSV.
+"""Boundary, voter register and contact imports from CSV.
 
 Every row is checked before anything is written; one bad row and the file changes nothing.
 Areas are matched by code: counties, constituencies and wards by their own code, a centre by its
@@ -8,6 +8,7 @@ retired, which hides it from pickers and keeps everything that refers to it.
 
 import csv
 import io
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
@@ -16,17 +17,26 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models import (
+    Campaign,
+    ConsentChannel,
     Constituency,
     County,
     ImportChange,
     ImportRun,
+    OperationalGrain,
     RegistrationCentre,
+    Supporter,
+    SupportLevel,
+    Target,
     User,
     Ward,
 )
-from backend.security import sha256_hex
+from backend.security import new_withdraw_code, sha256_hex
 from backend.services.audit import record
+from backend.services.consent import SMS_WORDING, WORDING
 from backend.services.errors import Refused
+from backend.services.sms import normalise_phone
+from backend.services.targets import wards_in_area
 
 BOUNDARY_COLUMNS = (
     "county_code",
@@ -38,6 +48,7 @@ BOUNDARY_COLUMNS = (
     "centre_code",
     "centre_name",
 )
+CONTACT_COLUMNS = ("name", "phone", "ward")
 REGISTER_COLUMNS = ("county_code", "ward_code", "centre_code", "registered_voters", "turnout_pct")
 LENGTHS = {
     "county_code": 10,
@@ -437,3 +448,100 @@ def _change_rows(run: ImportRun, changes: Iterable[Change]) -> list[ImportChange
         ImportChange(run_id=run.id, level=c.level, code=c.code, change=c.change, detail=c.detail)
         for c in changes
     ]
+
+
+# Contacts
+
+
+async def import_contacts(
+    session: AsyncSession,
+    campaign: Campaign,
+    text: str,
+    *,
+    filename: str = "",
+    actor: User,
+    dry_run: bool = False,
+) -> ImportReport:
+    """Add the campaign's own list of contacts, by name, phone and ward; `support`, `sms`, `notes`
+    and, in an MCA race, `centre` are read when given. A number already on the register, or
+    repeated in the file, is skipped, never changed. Nobody is texted."""
+    rows = _read(text, CONTACT_COLUMNS)
+    by_centre = campaign.operational_grain is OperationalGrain.CENTRE
+    seat = await wards_in_area(session, campaign)
+    names = Counter(w.name.casefold() for w in seat)
+    # By code always, and by name where no other ward in the seat shares it.
+    wards = {w.code.casefold(): w for w in seat}
+    wards |= {key: w for w in seat if names[key := w.name.casefold()] == 1}
+    centres = (
+        {
+            c.name.casefold(): c.id
+            for c in await session.scalars(
+                select(RegistrationCentre)
+                .join(Target, Target.registration_centre_id == RegistrationCentre.id)
+                .where(Target.campaign_id == campaign.id)
+            )
+        }
+        if by_centre
+        else {}
+    )
+    known = set(
+        await session.scalars(select(Supporter.phone).where(Supporter.campaign_id == campaign.id))
+    )
+    report, errors, made = ImportReport(kind="contacts", rows=len(rows)), [], []
+    for line, row in enumerate(rows, start=2):
+        name, phone = row["name"], normalise_phone(row["phone"])
+        ward = wards.get(row["ward"].casefold())
+        level = row.get("support", "").lower() or SupportLevel.UNDECIDED.value
+        centre_id = centres.get(row.get("centre", "").casefold())
+        bad = [
+            (not name or len(name) > 150, "name is missing or too long"),
+            (phone is None, f"{row['phone'] or 'a blank phone'} is not a usable number"),
+            (
+                ward is None,
+                f"{row['ward'] or 'a blank ward'} is not one ward here; try its code",
+            ),
+            (level not in set(SupportLevel), f"support is not {', '.join(SupportLevel)}"),
+            (by_centre and centre_id is None, "centre is not one with a target"),
+            (len(row.get("notes", "")) > 2000, "notes are longer than 2,000 characters"),
+        ]
+        if found := [f"Line {line}: {why}." for wrong, why in bad if wrong]:
+            errors += found
+            continue
+        if phone in known:
+            report.changes.append(Change("contact", phone, "skipped", "Already on the list"))
+            continue
+        known.add(phone)
+        report.changes.append(Change("contact", phone, "created", f"{name}, {ward.name}"))
+        texts = row.get("sms", "").lower() in ("yes", "y", "true", "1")
+        made.append(
+            Supporter(
+                campaign_id=campaign.id,
+                ward_id=ward.id,
+                registration_centre_id=centre_id,
+                full_name=name,
+                phone=phone,
+                support_level=SupportLevel(level),
+                notes=row.get("notes", ""),
+                consent_given=True,
+                consent_channel=ConsentChannel.IMPORT,
+                consent_wording=WORDING[ConsentChannel.IMPORT],
+                sms_consent=texts,
+                sms_consent_wording=SMS_WORDING[ConsentChannel.IMPORT] if texts else None,
+                withdraw_code=new_withdraw_code(),
+            )
+        )
+    if errors:
+        raise ImportRefused(errors)
+    if not dry_run:
+        session.add_all(made)
+        record(
+            session,
+            actor=actor,
+            action="import.contacts",
+            subject_type="supporter",
+            campaign_id=campaign.id,
+            detail={"filename": filename, "rows": report.rows, "counts": report.counts},
+        )
+        await session.commit()
+        report.applied = True
+    return report

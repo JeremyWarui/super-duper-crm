@@ -56,6 +56,7 @@ class Seat(LabelledStrEnum):
 class PayInMethod(LabelledStrEnum):
     STK = ("stk", "M-Pesa prompt")
     MANUAL = ("manual", "M-Pesa code")
+    CASH = ("cash", "Cash at the office")
 
 
 class PayInStatus(LabelledStrEnum):
@@ -120,6 +121,7 @@ class ConsentChannel(StrEnum):
     EVENT_QR = "event_qr"
     CAMPAIGN_LINK = "campaign_link"
     MOBILIZER = "mobilizer"
+    IMPORT = "import"
 
 
 class EventStatus(LabelledStrEnum):
@@ -205,6 +207,14 @@ class DataRequestKind(LabelledStrEnum):
     ACCESS = ("access", "Access to their data")
     CORRECTION = ("correction", "Correction")
     ERASURE = ("erasure", "Erasure")
+
+
+class InboxKind(LabelledStrEnum):
+    """How something from the public reached the campaign."""
+
+    QUESTION = ("question", "Question")
+    VOLUNTEER = ("volunteer", "Volunteer")
+    TEXT = ("text", "Text reply")
 
 
 class DataRequestStatus(LabelledStrEnum):

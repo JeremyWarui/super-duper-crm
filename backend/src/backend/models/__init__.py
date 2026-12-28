@@ -26,6 +26,7 @@ from backend.models.enums import (
     EventStatus,
     FieldRole,
     FileArea,
+    InboxKind,
     LabelledStrEnum,
     LinkPurpose,
     OfficeLevel,
@@ -57,6 +58,7 @@ from backend.models.geography import (
 )
 from backend.models.history import Contest, ContestCandidate, Election
 from backend.models.imports import BackupRun, ImportChange, ImportRun
+from backend.models.inbox import InboxItem
 from backend.models.login import EmailLog, LoginInvite
 from backend.models.meeting import Meeting, MeetingAttendance
 from backend.models.membership import CampaignMember, CampaignMemberArea
@@ -108,6 +110,8 @@ __all__ = [
     "County",
     "Event",
     "EventStatus",
+    "InboxItem",
+    "InboxKind",
     "LabelledStrEnum",
     "Mobilizer",
     "OfficeLevel",

@@ -86,3 +86,6 @@ export const AGENT_STEPS = [["applied", "Applied"], ["vetted", "Vetted"], ["trai
 // An assignment's status as [label, badge tone].
 export const ASSIGNMENT_STATUS = { assigned: ["Assigned", "warn"], done: ["Done", "ok"], cancelled: ["Cancelled", "stone"] };
 
+
+/** An import's counts in words: "2 created, 1 skipped". */
+export const importSummary = (counts) => Object.entries(counts).map(([k, n]) => `${n} ${k}`).join(", ") || "no changes";

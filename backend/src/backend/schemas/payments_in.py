@@ -20,6 +20,8 @@ class PayOptions(BaseModel):
     account: str
     till: str
     instructions: str
+    # False once the campaign has closed.
+    open: bool = True
 
 
 class PayContribution(WriteModel):
@@ -30,6 +32,15 @@ class PayContribution(WriteModel):
     mpesa_code: str = Field(default="", max_length=20)
     amount_kes: int
     name: str = Field(min_length=2, max_length=150)
+    email: Email = ""
+
+
+class CashContribution(WriteModel):
+    """Cash the office took in person."""
+
+    amount_kes: int
+    name: str = Field(min_length=2, max_length=150)
+    phone: str = Field(default="", max_length=20)
     email: Email = ""
 
 
@@ -50,9 +61,21 @@ class PaymentInRow(PaymentInRead):
     id: uuid.UUID
     payer_name: str
     payer_phone: str
+    payer_email: str
     mpesa_code: str
+    receipt_no: str
     created_at: datetime
     paid_at: datetime | None
+
+
+class PaymentsInTotals(BaseModel):
+    """Counts and shillings over every matching contribution, not only the rows on screen."""
+
+    paid: int
+    paid_kes: int
+    to_confirm: int
+    to_confirm_kes: int
+    all: int
 
 
 class PayReject(WriteModel):

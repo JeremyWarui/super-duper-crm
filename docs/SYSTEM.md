@@ -3,7 +3,7 @@
 What one installation is, who uses it, what it does, and how it is built. How to run the code
 lives in the READMEs and `DEPLOY.md`; this document says what the code is for.
 
-Last checked against the code: 24 November 2026.
+Last checked against the code: 28 December 2026.
 
 Source paths are under `backend/src/backend/` unless they start with `frontend/`, `backend/`,
 `contracts/`, `deploy/` or `tools/`.
@@ -48,8 +48,8 @@ centre). A role the table leaves out of an action is refused with a plain reason
 |---|---|
 | **Candidate** | Owns the campaign. Full access: targets, team, contacts, texts, calls, payments, the website, personal data. Adds or replaces the one manager, approves the manager's payments, and alone closes the campaign. |
 | **Manager** | Runs the day to day with full access. Schedules payments (the candidate approves them) and approves coordinators' payments. |
-| **Coordinator** | Works an assigned area of wards and centres: events, mobilizers, agents, assignments, contacts and team sign-ups there; drafts texts and starts calls for that area; schedules payments. |
-| **Comms** | Reads events and targets, tries turnout scenarios, drafts texts, starts calls and edits the website. Sees no contact register. |
+| **Coordinator** | Answers the public inbox messages given to them. Works an assigned area of wards and centres: events, mobilizers, agents, assignments, contacts and team sign-ups there; drafts texts and starts calls for that area; schedules payments. |
+| **Comms** | Reads events and targets, tries turnout scenarios, drafts texts, starts calls and edits the website. Answers the public inbox messages given to them. Sees no contact register. |
 | **Mobilizer** | Works one unit: a ward, or a centre in an MCA race. Records events, adds contacts in their ward and sees only the contacts they added, sees their own payments. |
 | **Agent** | A polling agent at one centre: their centre, assignments, events and payments. |
 | **Superuser** | Runs the installation from the console at `/console`. Has no campaign role and never sits on the campaign; a signed-in superuser always lands on the console. |
@@ -230,6 +230,8 @@ each with its sender, time and a preview line, and a push to their devices:
 | Targets changed | Coordinators and mobilizers whose units changed |
 | Team sign-up waiting | The candidate, the manager and coordinators over that place |
 | Payment to approve | Everyone in the payment's approving role, but its scheduler |
+| New contribution, contribution to confirm | The candidate and the manager, once until they read it |
+| New in the inbox | The candidate and the manager, once until they read it; then whoever it is given to |
 
 The bell counts unread notices only. Its panel and the Notifications page also list **To do**,
 open work worked out on the page (wards with no mobilizer, past events not recorded) for the ward
@@ -246,13 +248,14 @@ Undecided or Opposed), the unit they are filed under, and their consent. A **sup
 contact at level Supporter. One contact per phone per campaign
 (`uq_supporters_campaign_phone`); Kenyan mobile numbers are stored as `+254...`.
 
-People get on the register three ways:
+People get on the register four ways:
 
 | Channel | How | Consent wording recorded |
 |---|---|---|
 | Event QR code (`/join/<code>`) | Scans the event's code or opens its shared link; filed under the event's ward (and centre) at level Supporter | "I agree that this campaign may keep my name and phone number to contact me." |
 | The campaign's sign-up link | One link per campaign for posters and groups, closed until opened; asks for the ward, or in an MCA race the centre (or Not sure) | The same |
 | Added by the team | A mobilizer, coordinator, manager or the candidate enters someone met in person, after asking | "Consent to hold these details under the Data Protection Act, 2019." |
+| Imported by the candidate or the manager | A CSV of name, phone and ward (with support, sms and notes if known), checked first; numbers already there are skipped and nobody is texted | That everyone on the list agreed |
 
 Each contact stores the channel and the exact wording the server served (`services/consent.py`),
 never text from the client. The server refuses a record without consent.
@@ -276,6 +279,10 @@ the count is kept in memory, per server process.
 The page answers the same for any code, and a repeat sign-up's link removes nothing. The
 candidate or manager can text any contact their withdrawal link.
 
+**Correcting.** `PATCH /api/supporters/{id}/` changes a contact's name, phone, support level, ward
+or notes, and is audited by field name. A mobilizer changes only contacts they signed up. A new
+number must be free, and someone who stopped texts on the old number is not texted on the new one.
+
 **What consent allows.** Bulk texts, previews and the reachable counts on **Messages** cover only
 contacts with both consent and the SMS opt-in. The rest are counted as "no consent" and get no
 bulk texts (section 7).
@@ -284,7 +291,9 @@ bulk texts (section 7).
 
 ## 6. Events, field work and the team
 
-- **Events** (`api/routers/events.py`): schedule in a ward (and centre), record the numbers
+- **Events** (`api/routers/events.py`): schedule in a ward (and centre), change the title, venue,
+  date and time, or cancel until it is recorded (a cancelled event leaves the website, takes no
+  sign-ups and does not count in the strategy read), record the numbers
   reached and attended, delete, open or close QR sign-ups, and invite contacts by text
   (section 7.2). A mobilizer works their own ward's events; comms reads every event.
 - **Mobilizers**: one per unit (unique indexes on `mobilizers`). In an MCA race a mobilizer works
@@ -298,6 +307,13 @@ bulk texts (section 7).
   the old one.
 - **Volunteers**: people who offer help on the website's volunteer form, each with their own
   withdrawal link; candidate, manager and coordinators manage them.
+- **Public inbox** (`services/inbox.py`): questions from the website's `/ask` page, new volunteers,
+  and replies to texts that are not a STOP. The candidate or the manager gives each to a lead, a
+  coordinator or a comms officer, who sees only their own, answers by phone, WhatsApp or email
+  outside the app, and marks it answered with a note. A volunteer's item keeps no copy of their
+  details and closes when they are made active. Erasing a contact deletes what they sent.
+- **This week** (`services/weekly.py`): the last 7 days beside the 7 before, on the leads' Overview,
+  to copy or share by WhatsApp. **Mobilizers** shows the contacts each one signed up.
 - **Team page**: the candidate adds or replaces the manager; candidate and manager add comms,
   coordinators and mobilizers, set coordinators' areas, and take people off.
 
@@ -441,14 +457,17 @@ is sent; `campaign-crm make-vapid-keys` prints a key pair.
 **Contributions** come in from the website's Contribute page (`services/payments_in.py`): an
 M-Pesa prompt on the payer's phone through Paystack (`PAYIN_PROVIDER=paystack`; practice mode
 marks it paid at once and takes nothing), or the payer's own Paybill or Till payment, which the
-candidate or manager confirms or rejects from its M-Pesa code.
+candidate or manager confirms or rejects from its M-Pesa code. The office records cash itself.
+A paid contribution has a numbered receipt, emailed when the payer gave an address and printable
+from the list. The page's totals cover every contribution, and all of them export as CSV. A closed
+campaign takes no more, but codes already waiting can still be confirmed or rejected.
 
 ---
 
 ## 10. The public website
 
 The candidate's site is at `/`, in the installation's name, logo and colours: Home, About,
-Agenda (each issue at `/issues/<id>`), Media (videos and documents), News (each post at
+Agenda (each issue at `/issues/<id>`), Media (videos and documents), Ask (`/ask`, a question for the public inbox), News (each post at
 `/news/<id>`), Events, Volunteer, Contribute, Privacy (the privacy notice from setup), and Sign in
 at `/signin`. Other public pages: `/join/<code>`, `/withdraw/<code>`, `/team/<code>`,
 `/volunteer/withdraw/<code>`, `/unsubscribe/<code>`, `/invite/<token>`, `/reset/<token>` and

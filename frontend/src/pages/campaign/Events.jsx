@@ -6,6 +6,7 @@ import { FilterPills } from "@/components/ui/tabs";
 import { formatNumber as fmt } from "@/lib/format";
 import AttendanceCard from "./AttendanceCard";
 import { eventDay } from "./helpers";
+import { eventTime } from "@/pages/public/EventPage";
 import { ErrorText } from "@/components/ui/error-text";
 import { SlottedHeader } from "@/components/layout/AppPage";
 import { LoadingText } from "@/components/ui/loading-text";
@@ -15,7 +16,7 @@ const ASSIGNERS = ["candidate", "manager", "coordinator"];
 const RECORDERS = ["candidate", "manager", "coordinator", "mobilizer"];
 // Those who edit the website put an event on it.
 const PUBLISHERS = ["candidate", "manager", "comms"];
-const WHEN = { Upcoming: (e) => e.status !== "done", Past: (e) => e.status === "done" };
+const WHEN = { Upcoming: (e) => e.status === "planned", Past: (e) => e.status !== "planned" };
 const dayOf = (e) => (e.scheduled_date ? new Date(e.scheduled_date) : null);
 
 function Figure({ label, value }) {
@@ -27,8 +28,9 @@ function Figure({ label, value }) {
   );
 }
 
-function EventCard({ event: e, onRecord, onInvite, onQr, onAssign, onWebsite, onShare }) {
+function EventCard({ event: e, onRecord, onInvite, onQr, onAssign, onWebsite, onShare, onEdit }) {
   const done = e.status === "done";
+  const cancelled = e.status === "cancelled";
   const day = dayOf(e);
   const rate = e.number_attended > 0 ? ` (${Math.round((e.signups / e.number_attended) * 100)}%)` : "";
   return (
@@ -37,7 +39,7 @@ function EventCard({ event: e, onRecord, onInvite, onQr, onAssign, onWebsite, on
       <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-1">
         <span className="text-meta font-extrabold tracking-[0.08em] text-primary uppercase">{e.ward_name}</span>
         <h2 className="text-[18px] font-bold">{e.title}</h2>
-        <span className="text-ui text-muted-foreground">{e.venue || "No venue yet"}</span>
+        <span className="text-ui text-muted-foreground">{[e.venue || "No venue yet", eventTime(e.scheduled_date)].filter(Boolean).join(" · ")}</span>
       </div>
       <div className="flex flex-wrap items-center gap-5">
         {done ? (
@@ -48,16 +50,17 @@ function EventCard({ event: e, onRecord, onInvite, onQr, onAssign, onWebsite, on
           </>
         ) : null}
         <Figure label="Signed up" value={`${fmt(e.signups)}${rate}`} />
-        <Badge tone={done ? "ok" : "warn"}>{done ? "Done" : "Planned"}</Badge>
-        {e.published ? <Badge tone="ok">On website</Badge> : null}
+        <Badge tone={done ? "ok" : cancelled ? "stone" : "warn"}>{done ? "Done" : cancelled ? "Cancelled" : "Planned"}</Badge>
+        {e.published && !cancelled ? <Badge tone="ok">On website</Badge> : null}
       </div>
-      {(onRecord || onInvite || onQr || onAssign || onWebsite || onShare) && (
+      {!cancelled && (onRecord || onInvite || onQr || onAssign || onWebsite || onShare) && (
         <div className="flex w-full flex-wrap gap-2 border-t border-line-soft pt-3">
           {!done && onRecord && <Button size="sm" onClick={() => onRecord(e)}>Record</Button>}
+          {!done && onEdit && <Button size="sm" variant="quiet" onClick={() => onEdit(e)} aria-label={`Edit ${e.title}`}>Edit</Button>}
           {onInvite && <Button size="sm" variant="quiet" onClick={() => onInvite(e)}>Invite</Button>}
           {onQr && e.signup_code && <Button size="sm" variant="quiet" onClick={() => onQr(e)}>{e.signups_open ? "Sign-up QR" : "Closed"}</Button>}
-          {onAssign && e.status !== "cancelled" && <Button size="sm" variant="quiet" onClick={() => onAssign(e)} aria-label={`Assign ${e.title}`}>Assign</Button>}
-          {onShare && e.status === "planned" && <Button size="sm" variant="quiet" onClick={() => onShare(e)} aria-label={`Share ${e.title}`}>Share</Button>}
+          {onAssign && <Button size="sm" variant="quiet" onClick={() => onAssign(e)} aria-label={`Assign ${e.title}`}>Assign</Button>}
+          {onShare && !done && <Button size="sm" variant="quiet" onClick={() => onShare(e)} aria-label={`Share ${e.title}`}>Share</Button>}
           {onWebsite && !done && <Button size="sm" variant="quiet" onClick={() => onWebsite(e)} aria-label={`Website: ${e.title}`}>Website</Button>}
         </div>
       )}
@@ -132,6 +135,7 @@ export default function Events({ campaign, role, onModal, mine }) {
           {rows.map((e) => (
             <EventCard key={e.id} event={e}
               onRecord={acts ? (ev) => onModal({ type: "record", event: ev }) : undefined}
+              onEdit={acts ? (ev) => onModal({ type: "event", event: ev }) : undefined}
               onInvite={acts ? (ev) => onModal({ type: "invite", event: ev }) : undefined}
               onQr={acts ? (ev) => onModal({ type: "qr", event: ev }) : undefined}
               onAssign={ASSIGNERS.includes(role) && !mine ? (ev) => onModal({ type: "assign-work", event: ev }) : undefined}

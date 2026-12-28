@@ -15,7 +15,7 @@ from backend.models.enums import (
     TargetReliability,
     TurnoutScenario,
 )
-from backend.schemas.common import Erasable, ORMModel, WriteModel, consent
+from backend.schemas.common import Erasable, ORMModel, Plain, PlainLines, WriteModel, consent
 from backend.schemas.content import Image
 from backend.schemas.messages import BODY_MAX
 
@@ -99,6 +99,9 @@ class MobilizerRead(ORMModel):
     user: uuid.UUID | None = Field(default=None, validation_alias="user_id")
     full_name: str
     phone: str
+    # Contacts they signed up, in all and in the last 7 days.
+    contacts: int = 0
+    contacts_week: int = 0
     created_at: datetime
 
 
@@ -171,6 +174,15 @@ class EventCreate(WriteModel):
     image_url: Image = ""
 
 
+class EventUpdate(WriteModel):
+    """Only the fields sent change."""
+
+    title: Plain = Field(default="", min_length=1, max_length=150)
+    venue: Plain = Field(default="", max_length=150)
+    scheduled_date: datetime | None = None
+    status: Literal["planned", "cancelled"] = "planned"
+
+
 class EventWebsite(WriteModel):
     """Show or hide an event on the public website, with what it shows there."""
 
@@ -222,7 +234,28 @@ class SupporterRead(Erasable, ORMModel):
     support_level: SupportLevel
     consent_given: bool
     sms_consent: bool
+    notes: str = ""
     created_at: datetime
+
+
+class WeekFigures(ORMModel):
+    """What seven days brought in; events count by the day they were held."""
+
+    contacts: int
+    volunteers: int
+    messages: int
+    events: int
+    attended: int
+    contributions_kes: int
+    payouts_kes: int
+
+
+class WeekRead(ORMModel):
+    """The last 7 days beside the 7 before them, and what still waits in the inbox."""
+
+    this_week: WeekFigures
+    last_week: WeekFigures
+    inbox_open: int
 
 
 class SupporterCounts(ORMModel):
@@ -241,8 +274,15 @@ class ConsentWording(ORMModel):
     sms_consent_wording: str
 
 
-class SupporterPlace(WriteModel):
-    registration_centre: uuid.UUID
+class SupporterUpdate(WriteModel):
+    """Only the fields sent change."""
+
+    full_name: Plain = Field(default="", min_length=1, max_length=150)
+    phone: Plain = Field(default="", max_length=20)
+    support_level: SupportLevel = SupportLevel.UNDECIDED
+    ward: uuid.UUID | None = None
+    registration_centre: uuid.UUID | None = None
+    notes: PlainLines = Field(default="", max_length=2000)
 
 
 class SupporterCreate(WriteModel):

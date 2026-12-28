@@ -14,6 +14,8 @@ DETAIL_MAX = 200
 
 SIGNUPS_PAGE = "/campaign/signups"
 PAYMENTS_PAGE = "/campaign/payments"
+CONTRIBUTIONS_PAGE = "/campaign/contributions"
+INBOX_PAGE = "/campaign/inbox"
 DECIDES_SIGNUPS = (UserRole.CANDIDATE, UserRole.MANAGER, UserRole.COORDINATOR)
 
 
@@ -64,6 +66,27 @@ async def _with_roles(
             )
         )
     )
+
+
+async def leads_once(
+    session: AsyncSession, campaign_id: uuid.UUID, text: str, url: str, *, detail: str = ""
+) -> int:
+    """Tell the candidate and the manager; whoever still has this same notice unread is not told
+    again, so a busy day rings once. Commits."""
+    unread = select(Notice.user_id).where(
+        Notice.campaign_id == campaign_id,
+        Notice.text == text,
+        Notice.url == url,
+        Notice.read_at.is_(None),
+    )
+    leads = await session.scalars(
+        select(CampaignMember.user_id).where(
+            CampaignMember.campaign_id == campaign_id,
+            CampaignMember.role.in_((UserRole.CANDIDATE, UserRole.MANAGER)),
+            CampaignMember.user_id.not_in(unread),
+        )
+    )
+    return await tell(session, campaign_id, list(leads), text, url, detail=detail)
 
 
 async def signup_waiting(

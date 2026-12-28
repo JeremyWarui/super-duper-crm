@@ -65,7 +65,9 @@
       "ward_name",
       "registration_centre",
       "phone",
-      "user"
+      "user",
+      "contacts",
+      "contacts_week"
     ],
     "GET /api/events/": [
       "id",
@@ -101,7 +103,10 @@
       "support_level",
       "consent_given",
       "erased_at",
-      "sms_consent"
+      "sms_consent",
+      "ward",
+      "registration_centre",
+      "notes"
     ],
     "GET /api/strategy/": [
       "win_number",
@@ -300,7 +305,8 @@
       "privacy_notice_version",
       "subscribe_consent_wording",
       "about_headline",
-      "payment_instructions"
+      "payment_instructions",
+      "question_consent_wording"
     ],
     "PUT /api/admin/site/": [
       "name",
@@ -805,7 +811,8 @@
       "practice",
       "paybill",
       "account",
-      "till"
+      "till",
+      "open"
     ],
     "POST /api/pay/contribution/": [
       "reference"
@@ -824,7 +831,11 @@
       "payer_name",
       "payer_phone",
       "mpesa_code",
-      "created_at"
+      "created_at",
+      "payer_email",
+      "receipt_no",
+      "method",
+      "paid_at"
     ],
     "POST /api/campaigns/{campaign_id}/payments-in/{payment_id}/confirm/": [
       "status"
@@ -987,6 +998,48 @@
       "recipients",
       "parts",
       "estimated_cost_cents"
+    ],
+    "GET /api/campaigns/{campaign_id}/payments-in/totals/": [
+      "paid",
+      "paid_kes",
+      "to_confirm",
+      "to_confirm_kes",
+      "all"
+    ],
+    "POST /api/campaigns/{campaign_id}/payments-in/cash/": [
+      "id",
+      "amount_kes",
+      "payer_name",
+      "payer_email",
+      "receipt_no",
+      "method",
+      "paid_at"
+    ],
+    "POST /api/supporters/import/": [
+      "kind",
+      "rows",
+      "applied",
+      "counts",
+      "changes"
+    ],
+    "GET /api/campaigns/{campaign_id}/inbox/": [
+      "id",
+      "kind",
+      "name",
+      "contact",
+      "body",
+      "status",
+      "note",
+      "owner",
+      "created_at"
+    ],
+    "POST /api/website/questions/": [
+      "message"
+    ],
+    "GET /api/campaigns/{campaign_id}/weekly/": [
+      "this_week",
+      "last_week",
+      "inbox_open"
     ]
   },
   "nested_reads": {
@@ -1172,6 +1225,30 @@
     "POST /api/campaigns/{campaign_id}/announcements/.announcement": [
       "recipients",
       "unit"
+    ],
+    "POST /api/supporters/import/.changes": [
+      "level",
+      "code",
+      "change",
+      "detail"
+    ],
+    "GET /api/campaigns/{campaign_id}/weekly/.this_week": [
+      "contacts",
+      "volunteers",
+      "messages",
+      "events",
+      "attended",
+      "contributions_kes",
+      "payouts_kes"
+    ],
+    "GET /api/campaigns/{campaign_id}/weekly/.last_week": [
+      "contacts",
+      "volunteers",
+      "messages",
+      "events",
+      "attended",
+      "contributions_kes",
+      "payouts_kes"
     ]
   },
   "writes": {
@@ -1222,7 +1299,12 @@
       "sms_consent"
     ],
     "PATCH /api/supporters/{supporter_id}/": [
-      "registration_centre"
+      "full_name",
+      "phone",
+      "support_level",
+      "ward",
+      "registration_centre",
+      "notes"
     ],
     "POST /api/events/{event_id}/invite/": [
       "message",
@@ -1631,7 +1713,37 @@
       "description",
       "image_url"
     ],
-    "POST /api/notices/read-all/": []
+    "POST /api/notices/read-all/": [],
+    "POST /api/campaigns/{campaign_id}/payments-in/cash/": [
+      "amount_kes",
+      "name",
+      "phone",
+      "email"
+    ],
+    "PATCH /api/events/{event_id}/": [
+      "title",
+      "venue",
+      "scheduled_date",
+      "status"
+    ],
+    "POST /api/supporters/import/": [
+      "campaign",
+      "filename",
+      "csv",
+      "dry_run",
+      "consent_given"
+    ],
+    "PATCH /api/campaigns/{campaign_id}/inbox/{item_id}/": [
+      "owner",
+      "note",
+      "status"
+    ],
+    "POST /api/website/questions/": [
+      "name",
+      "contact",
+      "question",
+      "consent_given"
+    ]
   },
   "enums": {
     "user.role": [
@@ -1707,7 +1819,8 @@
       "POST /api/campaigns/{campaign_id}/data/volunteers/{volunteer_id}/erase/",
       "POST /api/campaigns/{campaign_id}/data/registrations/{registration_id}/erase/",
       "POST /api/campaigns/{campaign_id}/data/supporters/{supporter_id}/withdrawal/",
-      "POST /api/notices/read-all/"
+      "POST /api/notices/read-all/",
+      "DELETE /api/campaigns/{campaign_id}/inbox/{item_id}/"
     ]
   }
 }

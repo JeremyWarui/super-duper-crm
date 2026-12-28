@@ -4,9 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { formatNumber as fmt, plural } from "@/lib/format";
-import { holderOf, statusOf, unitOf } from "./helpers";
+import { holderOf, isLead, statusOf, unitOf } from "./helpers";
 import StrategyNotes from "./StrategyNotes";
 import GroupTable from "./GroupTable";
+import WeeklySummary from "./WeeklySummary";
 import { ErrorText } from "@/components/ui/error-text";
 import { SlottedHeader } from "@/components/layout/AppPage";
 import { LoadingText } from "@/components/ui/loading-text";
@@ -83,7 +84,10 @@ export default function Overview({ campaign, role, onModal }) {
             {strategy.data.group_level === "county"
               ? <div className="min-w-0 flex-[3_1_460px]"><GroupTable level="county" groups={strategy.data.groups} /></div>
               : <Targets units={strategy.data.units} mobilizers={mobilizers.data || []} noun={noun} />}
-            <div className="flex min-w-0 flex-[2_1_320px] flex-col gap-6"><StrategyNotes notes={strategy.data.notes} /></div>
+            <div className="flex min-w-0 flex-[2_1_320px] flex-col gap-6">
+              <StrategyNotes notes={strategy.data.notes} />
+              {isLead(role) && <WeeklySummary campaign={campaign} strategy={strategy.data} />}
+            </div>
           </div>
         </>
       )}

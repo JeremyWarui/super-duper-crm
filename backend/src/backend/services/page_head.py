@@ -33,6 +33,7 @@ FIXED = {
     "/news": "News",
     "/events": "Events",
     "/contribute": "Contribute",
+    "/ask": "Ask the campaign",
     "/privacy": "Privacy notice",
 }
 

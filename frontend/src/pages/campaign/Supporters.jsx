@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { rowsOf, useErase, usePlaceSupporter, useSupporterCounts, useSupporterPages, useTextWithdrawalLink, useWithdrawalLink } from "@/api/hooks";
+import { rowsOf, useErase, useSupporterCounts, useSupporterPages, useTextWithdrawalLink, useUpdateSupporter, useWithdrawalLink } from "@/api/hooks";
 import EraseButton from "@/components/EraseButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { useDebounced } from "@/lib/useDebounced";
 
 import { SUPPORT_LEVELS } from "@/lib/labels";
 import { isLead, unitOf, useTargetedCentres } from "./helpers";
+import { useWorkspaceArea } from "./shell";
 const TONE = { supporter: "ok", undecided: "warn", opposed: "bad" };
 
 // A supporter's private withdrawal link, to read out or text to them.
@@ -58,24 +59,34 @@ const countFor = (counts, level) => ({
   opposed: counts.total - counts.supporters - counts.undecided,
 })[level];
 
-// The contact register, private to the campaign team; in an MCA race each one sits at a centre.
+// The contact register, private to the campaign team, in the ward picked in the top bar; in an MCA
+// race each one sits at a centre.
 export default function Supporters({ campaign, role, mine, onModal }) {
   const copy = useCopy();
   const centreWard = unitOf(campaign).byCentre ? campaign.ward : null;
   const [filter, setFilter] = useState("");
   const [search, setSearch] = useState("");
   const q = useDebounced(search.trim(), 300);
-  const pages = useSupporterPages(campaign.id, { q, support_level: filter });
-  const counts = useSupporterCounts(campaign.id, q);
+  const { area, wards } = useWorkspaceArea();
+  const showWard = !centreWard && wards.length > 1;
+  const wardName = (id) => wards.find((w) => w.id === id)?.name || "—";
+  const pages = useSupporterPages(campaign.id, { q, support_level: filter, ward: area || "" });
+  const counts = useSupporterCounts(campaign.id, q, area || "");
   const { centres, all: allCentres, targeted, ready } = useTargetedCentres(campaign.id, centreWard);
   const showCentre = centreWard && ready;
   const centreName = (id) => allCentres.find((c) => c.id === id)?.name;
-  const place = usePlaceSupporter();
+  const place = useUpdateSupporter();
   const erase = useErase(campaign.id, "supporters");
   const keeper = !mine && isLead(role);
   const [linkFor, setLinkFor] = useState(null);
   const shown = rowsOf(pages.data);
-  const action = keeper ? <Button onClick={() => onModal({ type: "link" })}>Sign-up link</Button> : null;
+  const open = !campaign.closed_at;
+  const action = keeper ? (
+    <>
+      {open && <Button variant="quiet" onClick={() => onModal({ type: "import-contacts" })}>Import list</Button>}
+      <Button onClick={() => onModal({ type: "link" })}>Sign-up link</Button>
+    </>
+  ) : null;
   return (
     <>
       <SlottedHeader context={mine ? "My work" : "Field"} title={mine ? "My contacts" : "Contacts"} sub={copy.supportersSub} actions={action} />
@@ -90,12 +101,13 @@ export default function Supporters({ campaign, role, mine, onModal }) {
               <Input type="search" aria-label="Search contacts" placeholder="Search by name or phone" value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-xs" />
             </div>
             <Table stack minWidth={560}>
-              <THead><TR><TH>Name</TH><TH>Phone</TH><TH>Support</TH>{showCentre && <TH>Centre</TH>}<TH>Consent</TH>{keeper && <TH srOnly>Personal data</TH>}</TR></THead>
+              <THead><TR><TH>Name</TH><TH>Phone</TH>{showWard && <TH>Ward</TH>}<TH>Support</TH>{showCentre && <TH>Centre</TH>}<TH>Consent</TH><TH srOnly>Actions</TH></TR></THead>
               <TBody>
                 {shown.map((s) => (
                   <TR key={s.id}>
-                    <TD className="font-semibold">{s.full_name}</TD>
+                    <TD><div className="font-semibold">{s.full_name}</div>{s.notes ? <div className="text-small text-muted-foreground">{s.notes}</div> : null}</TD>
                     <TD className="text-muted-foreground tabular-nums">{s.phone}</TD>
+                    {showWard && <TD>{wardName(s.ward)}</TD>}
                     <TD><Badge tone={TONE[s.support_level]} className="capitalize">{s.support_level}</Badge></TD>
                     {showCentre && (
                       <TD>{targeted.has(s.registration_centre) ? centreName(s.registration_centre) || "Unknown centre" : (
@@ -107,16 +119,15 @@ export default function Supporters({ campaign, role, mine, onModal }) {
                       )}</TD>
                     )}
                     <TD>{s.erased_at ? <Badge tone="stone">Erased</Badge> : s.consent_given ? <span className="inline-flex flex-wrap gap-1"><Badge tone="ok">Given</Badge>{s.sms_consent && <Badge tone="info">SMS</Badge>}</span> : <Badge tone="bad">Missing</Badge>}</TD>
-                    {keeper && (
-                      <TD align="right">
-                        {!s.erased_at && (
-                          <span className="inline-flex flex-wrap justify-end gap-2">
-                            <Button size="sm" variant="quiet" onClick={() => setLinkFor(s)}>Withdrawal link</Button>
-                            <EraseButton name={s.full_name} pending={erase.isPending} onErase={(done) => erase.mutate(s.id, { onSuccess: () => { done(); setLinkFor(null); } })} />
-                          </span>
-                        )}
-                      </TD>
-                    )}
+                    <TD align="right">
+                      {!s.erased_at && (
+                        <span className="inline-flex flex-wrap justify-end gap-2">
+                          {open && <Button size="sm" variant="quiet" aria-label={`Edit ${s.full_name}`} onClick={() => onModal({ type: "contact", contact: s })}>Edit</Button>}
+                          {keeper && <Button size="sm" variant="quiet" onClick={() => setLinkFor(s)}>Withdrawal link</Button>}
+                          {keeper && <EraseButton name={s.full_name} pending={erase.isPending} onErase={(done) => erase.mutate(s.id, { onSuccess: () => { done(); setLinkFor(null); } })} />}
+                        </span>
+                      )}
+                    </TD>
                   </TR>
                 ))}
                 {shown.length === 0 && <EmptyRow>{q ? "No contact matches." : "None yet."}</EmptyRow>}

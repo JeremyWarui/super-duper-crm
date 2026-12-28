@@ -88,6 +88,8 @@ MAP: dict[str, dict[UserRole, Reach]] = {
     "campaign.close": {R.CANDIDATE: ALL},
     # Contributions paid in from the website, and confirming the M-Pesa codes payers report.
     "contributions.read": {R.CANDIDATE: ALL, R.MANAGER: ALL},
+    # What the public sent: all of it for the leads, and what they are given for the rest.
+    "inbox.read": {R.CANDIDATE: ALL, R.MANAGER: ALL, R.COORDINATOR: OWN, R.COMMS: OWN},
     # Starting an online call; a Coordinator's reaches only their area.
     "meetings.start": {R.CANDIDATE: ALL, R.MANAGER: ALL, R.COMMS: ALL, R.COORDINATOR: AREA},
     # Joining one: every login of the campaign.
@@ -107,6 +109,7 @@ REFUSALS = {
     "data.manage": "Only the candidate or the campaign manager handles personal data requests.",
     "campaign.close": "Only the candidate closes the campaign.",
     "contributions.read": "Only the candidate or the campaign manager sees contributions.",
+    "inbox.read": "The inbox is for the candidate, the manager, coordinators and comms.",
     "targets.preview": "Only the candidate, the manager or comms tries turnout scenarios.",
     "targets.set_scenario": "Only the candidate or the manager sets the team's turnout scenario.",
     "meetings.start": "Only the candidate, the manager, comms or a coordinator starts a call.",

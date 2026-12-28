@@ -1,10 +1,11 @@
 """The ground team: who works which ward."""
 
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from backend.api.deps import SessionDep, require
@@ -17,7 +18,7 @@ from backend.api.scope import (
     require_ward_in_campaign,
     scoped,
 )
-from backend.models import Campaign, Mobilizer, User, UserRole, Ward
+from backend.models import Campaign, Mobilizer, Supporter, User, UserRole, Ward
 from backend.schemas.campaign import MobilizerCreate, MobilizerRead, MobilizerUpdate
 from backend.services.accounts import add_mobilizer, leave, move_mobilizer
 from backend.services.errors import Refused
@@ -32,12 +33,21 @@ Writer = Annotated[User, Depends(require("mobilizers.write"))]
 @router.get("/", response_model=list[MobilizerRead])
 async def list_mobilizers(
     session: SessionDep, user: Reader, campaign: uuid.UUID | None = None
-) -> list[Mobilizer]:
+) -> list[MobilizerRead]:
+    """The ground team by ward, each with the contacts they signed up."""
     statement = await scoped(
         session, user, select(Mobilizer).options(*LOADED), Mobilizer, campaign, "mobilizers.read"
     )
     statement = statement.outerjoin(Ward, Mobilizer.ward_id == Ward.id)
-    return await all_rows(session, statement.order_by(Ward.name.nulls_last(), Mobilizer.full_name))
+    rows = await all_rows(session, statement.order_by(Ward.name.nulls_last(), Mobilizer.full_name))
+    week = Supporter.created_at >= datetime.now(UTC) - timedelta(days=7)
+    counted = await session.execute(
+        select(Supporter.mobilizer_id, func.count(), func.count().filter(week))
+        .where(Supporter.mobilizer_id.in_([m.id for m in rows]))
+        .group_by(Supporter.mobilizer_id)
+    )
+    counts = {who: {"contacts": n, "contacts_week": recent} for who, n, recent in counted}
+    return [MobilizerRead.model_validate(m).model_copy(update=counts.get(m.id)) for m in rows]
 
 
 @router.post("/", response_model=MobilizerRead, status_code=status.HTTP_201_CREATED)
