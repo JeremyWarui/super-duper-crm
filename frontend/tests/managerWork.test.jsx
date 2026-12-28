@@ -106,13 +106,25 @@ describe("contributions", () => {
   });
 });
 
+const RAISED = [{ topic: "roads", ward_name: "Githurai", count: 4 }, { topic: "water", ward_name: "Githurai", count: 5 }, { topic: "water", ward_name: "", count: 1 }];
+
 describe("the week", () => {
   it("is on the lead's overview, ready to send to the candidate", async () => {
-    open("manager", "/campaign/overview", { "GET /campaigns/c1/weekly/": { this_week: FIGURES, last_week: { ...FIGURES, contacts: 4 }, inbox_open: 3 } });
+    open("manager", "/campaign/overview", { "GET /campaigns/c1/weekly/": { this_week: FIGURES, last_week: { ...FIGURES, contacts: 4 }, inbox_open: 3, raised: RAISED } });
     const week = await screen.findByRole("region", { name: "This week" });
     const text = new URL(within(week).getByRole("link", { name: "Share on WhatsApp" }).href).searchParams.get("text");
     expect(text).toContain("New contacts: 12 (last week 4)");
     expect(text).toContain("Contributions: KES 5,000");
+    expect(text).toContain("Raised most so far: Water 6, Roads 4");
+  });
+
+  it("counts what people raise by topic, then by ward", async () => {
+    const { user } = open("manager", "/campaign/overview", { "GET /campaigns/c1/weekly/": { this_week: FIGURES, last_week: FIGURES, inbox_open: 3, raised: RAISED } });
+    const card = await screen.findByRole("region", { name: "What people raise" });
+    const cells = () => within(card).getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell").map((c) => c.textContent));
+    expect(cells()).toEqual([["Water", "6", "Githurai 5, No ward given 1"], ["Roads", "4", "Githurai 4"]]);
+    await user.click(within(card).getByRole("button", { name: "By ward" }));
+    expect(cells()).toEqual([["Githurai", "9", "Water 5, Roads 4"], ["No ward given", "1", "Water 1"]]);
   });
 });
 

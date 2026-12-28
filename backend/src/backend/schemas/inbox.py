@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from backend.models.enums import DataRequestStatus, InboxKind
+from backend.models.enums import DataRequestStatus, InboxKind, Topic
 from backend.schemas.common import PlainLines, WriteModel, consent
 from backend.schemas.website import PlainName
 
@@ -17,6 +17,8 @@ class QuestionCreate(WriteModel):
     name: PlainName
     contact: str = Field(min_length=1, max_length=254)
     question: PlainLines = Field(min_length=5, max_length=2000)
+    topic: Topic | None = None
+    ward: uuid.UUID | None = None
     consent_given: consent("Tick the box so the campaign can answer you.", strict=True)
 
 
@@ -26,6 +28,8 @@ class InboxRead(BaseModel):
     name: str
     contact: str
     body: str
+    topic: Topic | None
+    ward_name: str
     status: DataRequestStatus
     note: str
     owner: uuid.UUID | None

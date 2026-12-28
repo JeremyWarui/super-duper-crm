@@ -7,6 +7,7 @@ import { formatNumber as fmt, plural } from "@/lib/format";
 import { holderOf, isLead, statusOf, unitOf } from "./helpers";
 import StrategyNotes from "./StrategyNotes";
 import GroupTable from "./GroupTable";
+import Raised from "./Raised";
 import WeeklySummary from "./WeeklySummary";
 import { ErrorText } from "@/components/ui/error-text";
 import { SlottedHeader } from "@/components/layout/AppPage";
@@ -87,6 +88,7 @@ export default function Overview({ campaign, role, onModal }) {
             <div className="flex min-w-0 flex-[2_1_320px] flex-col gap-6">
               <StrategyNotes notes={strategy.data.notes} />
               {isLead(role) && <WeeklySummary campaign={campaign} strategy={strategy.data} />}
+              {isLead(role) && <Raised campaign={campaign} />}
             </div>
           </div>
         </>

@@ -13,6 +13,7 @@ from backend.models.enums import (
     OperationalGrain,
     SupportLevel,
     TargetReliability,
+    Topic,
     TurnoutScenario,
 )
 from backend.schemas.common import Erasable, ORMModel, Plain, PlainLines, WriteModel, consent
@@ -250,12 +251,22 @@ class WeekFigures(ORMModel):
     payouts_kes: int
 
 
+class RaisedRead(ORMModel):
+    """How many questions one ward sent about one topic; no ward when the sender gave none."""
+
+    topic: Topic
+    ward_name: str
+    count: int
+
+
 class WeekRead(ORMModel):
-    """The last 7 days beside the 7 before them, and what still waits in the inbox."""
+    """The last 7 days beside the 7 before them, what still waits in the inbox, and what the
+    website's questions have been about since the start."""
 
     this_week: WeekFigures
     last_week: WeekFigures
     inbox_open: int
+    raised: list[RaisedRead]
 
 
 class SupporterCounts(ORMModel):

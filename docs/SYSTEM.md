@@ -311,9 +311,11 @@ bulk texts (section 7).
   and replies to texts that are not a STOP. The candidate or the manager gives each to a lead, a
   coordinator or a comms officer, who sees only their own, answers by phone, WhatsApp or email
   outside the app, and marks it answered with a note. A volunteer's item keeps no copy of their
-  details and closes when they are made active. Erasing a contact deletes what they sent.
+  details and closes when they are made active. Erasing a contact deletes what they sent. A question
+  carries the topic its sender picked and, if they gave it, their ward.
 - **This week** (`services/weekly.py`): the last 7 days beside the 7 before, on the leads' Overview,
-  to copy or share by WhatsApp. **Mobilizers** shows the contacts each one signed up.
+  to copy or share by WhatsApp. **What people raise**, beside it, counts the website's questions since
+  the start by topic and by ward. **Mobilizers** shows the contacts each one signed up.
 - **Team page**: the candidate adds or replaces the manager; candidate and manager add comms,
   coordinators and mobilizers, set coordinators' areas, and take people off.
 

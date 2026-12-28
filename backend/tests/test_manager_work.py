@@ -1,6 +1,8 @@
 """The manager's day: contributions that are seen and counted, contacts and events that can be
 corrected, one inbox for what the public sends, and the week in figures."""
 
+import uuid
+
 import httpx
 import pytest
 from sqlalchemy import func, select
@@ -402,6 +404,26 @@ async def test_the_week_and_each_mobilizers_contacts_are_counted(
     assert (week["last_week"]["contacts"], week["this_week"]["attended"]) == (0, 0)
     assert (team[0]["contacts"], team[0]["contacts_week"]) == (1, 1)
     assert (await client.get(path, headers=world.headers("mobilizer"))).status_code == 403
+
+
+async def test_questions_are_counted_by_topic_and_ward(
+    client: httpx.AsyncClient, session: AsyncSession, world: World, site: None
+) -> None:
+    here = {**ASK, "topic": "roads", "ward": str(world.ward.id)}
+    outside = await client.post("/api/website/questions/", json={**here, "ward": str(uuid.uuid4())})
+    unknown = await client.post("/api/website/questions/", json={**here, "topic": "weather"})
+    for body in (here, here, {**ASK, "topic": "water"}, ASK):
+        assert (await client.post("/api/website/questions/", json=body)).status_code == 201
+    headers = world.headers("manager")
+    items = (await client.get(inbox(world), headers=headers)).json()
+    week = (await client.get(f"/api/campaigns/{world.campaign.id}/weekly/", headers=headers)).json()
+
+    assert (outside.status_code, unknown.status_code) == (400, 400)
+    assert (items[0]["topic"], items[0]["ward_name"]) == ("roads", world.ward.name)
+    assert sorted((r["topic"], r["ward_name"], r["count"]) for r in week["raised"]) == [
+        ("roads", world.ward.name, 2),
+        ("water", "", 1),
+    ]
 
 
 async def test_a_list_is_checked_then_imported_skipping_numbers_already_there(

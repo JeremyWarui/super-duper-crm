@@ -17,8 +17,9 @@ from backend.models import (
     PaymentStatus,
     Supporter,
     VolunteerProfile,
+    Ward,
 )
-from backend.schemas.campaign import WeekFigures, WeekRead
+from backend.schemas.campaign import RaisedRead, WeekFigures, WeekRead
 
 WEEK = timedelta(days=7)
 
@@ -34,7 +35,19 @@ async def summary(session: AsyncSession, campaign_id: uuid.UUID) -> WeekRead:
         this_week=await _figures(session, campaign_id, now - WEEK, now),
         last_week=await _figures(session, campaign_id, now - 2 * WEEK, now - WEEK),
         inbox_open=waiting or 0,
+        raised=await _raised(session, campaign_id),
     )
+
+
+async def _raised(session: AsyncSession, campaign_id: uuid.UUID) -> list[RaisedRead]:
+    """The questions with a topic, counted by topic and ward."""
+    rows = await session.execute(
+        select(InboxItem.topic, Ward.name, func.count())
+        .outerjoin(Ward, Ward.id == InboxItem.ward_id)
+        .where(InboxItem.campaign_id == campaign_id, InboxItem.topic.is_not(None))
+        .group_by(InboxItem.topic, Ward.id, Ward.name)
+    )
+    return [RaisedRead(topic=t, ward_name=ward or "", count=n) for t, ward, n in rows]
 
 
 async def _figures(

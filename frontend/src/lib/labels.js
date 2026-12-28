@@ -25,6 +25,20 @@ export const PROFESSIONS = [
 
 export const PROFESSION_LABEL = Object.fromEntries(PROFESSIONS);
 
+// What a question from the website is about.
+export const TOPICS = [
+  ["water", "Water"],
+  ["roads", "Roads"],
+  ["health", "Health"],
+  ["education", "Schools & bursaries"],
+  ["jobs", "Jobs & business"],
+  ["farming", "Farming & livestock"],
+  ["security", "Security"],
+  ["other", "Something else"],
+];
+
+export const TOPIC_LABEL = Object.fromEntries(TOPICS);
+
 export const CONTACT_METHODS = [
   ["call", "Call"],
   ["sms", "SMS"],

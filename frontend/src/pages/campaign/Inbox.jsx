@@ -13,6 +13,7 @@ import { LoadMore } from "@/components/ui/load-more";
 import { LoadingText } from "@/components/ui/loading-text";
 import { FilterPills } from "@/components/ui/tabs";
 import { formatDateTime } from "@/lib/format";
+import { TOPIC_LABEL } from "@/lib/labels";
 import { isLead, NAV } from "./helpers";
 
 const KIND = { question: ["Question", "info"], volunteer: ["Volunteer", "ok"], text: ["Text reply", "stone"] };
@@ -43,6 +44,8 @@ function Item({ campaign, item, lead, people }) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-bold">{item.name || item.contact}</span>
         <Badge tone={tone}>{label}</Badge>
+        {item.topic && <Badge tone="stone">{TOPIC_LABEL[item.topic]}</Badge>}
+        {item.ward_name && <span className="text-ui text-muted-foreground">{item.ward_name}</span>}
         <span className="ml-auto text-small text-muted-foreground">{formatDateTime(item.created_at)}</span>
       </div>
       <p className="whitespace-pre-line break-words">{item.body}</p>

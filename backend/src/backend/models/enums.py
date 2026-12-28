@@ -217,6 +217,19 @@ class InboxKind(LabelledStrEnum):
     TEXT = ("text", "Text reply")
 
 
+class Topic(LabelledStrEnum):
+    """What a question from the website is about."""
+
+    WATER = ("water", "Water")
+    ROADS = ("roads", "Roads")
+    HEALTH = ("health", "Health")
+    EDUCATION = ("education", "Schools & bursaries")
+    JOBS = ("jobs", "Jobs & business")
+    FARMING = ("farming", "Farming & livestock")
+    SECURITY = ("security", "Security")
+    OTHER = ("other", "Something else")
+
+
 class DataRequestStatus(LabelledStrEnum):
     OPEN = ("open", "Open")
     DONE = ("done", "Answered")

@@ -160,3 +160,24 @@ describe("the public site", () => {
   });
 
 });
+
+describe("asking the campaign", () => {
+  it("needs a topic, and sends it with the ward", async () => {
+    const calls = stubApi({ "GET /site/": SITE, "GET /site/candidate/": { ...PAGE, wards: [{ id: "w1", name: "Githurai" }] }, "POST /website/questions/": { message: "Thank you, we have it." } });
+    renderApp(<AppRoutes />, { path: "/ask" });
+    const user = userEvent.setup();
+    const form = (await screen.findByLabelText("Your name")).closest("form");
+    const box = within(form);
+    await user.type(box.getByLabelText("Your name"), "Mzee Kariuki");
+    await user.type(box.getByLabelText("Phone or email"), "0733111222");
+    await user.selectOptions(await box.findByLabelText("Your ward (optional)"), "w1");
+    await user.type(box.getByLabelText("Your question or issue"), "No water since May.");
+    await user.click(box.getByRole("checkbox"));
+    expect(box.getByRole("button", { name: "Send" })).toBeDisabled();
+    await user.selectOptions(box.getByLabelText("What it is about"), "water");
+    await user.click(box.getByRole("button", { name: "Send" }));
+
+    expect(await screen.findByText("Thank you, we have it.")).toBeInTheDocument();
+    expect(calls.find((c) => c.path === "/website/questions/").body).toEqual({ name: "Mzee Kariuki", contact: "0733111222", question: "No water since May.", topic: "water", ward: "w1", consent_given: true });
+  });
+});

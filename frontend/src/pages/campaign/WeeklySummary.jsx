@@ -6,6 +6,7 @@ import { ErrorText } from "@/components/ui/error-text";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { formatDate, formatKES, formatNumber as fmt } from "@/lib/format";
 import { useClipboard } from "@/lib/useClipboard";
+import { topTopics } from "./Raised";
 import { whatsappLink } from "./ShareLink";
 
 const ROWS = [
@@ -24,6 +25,7 @@ const messageOf = (campaign, week, strategy) => [
   `Supporters: ${fmt(strategy.committed)} of ${fmt(strategy.win_number)} (${strategy.progress_pct}%)`,
   ...ROWS.map(([key, label, show]) => `${label}: ${show(week.this_week[key])} (last week ${show(week.last_week[key])})`),
   `Waiting in the inbox: ${fmt(week.inbox_open)}`,
+  ...(week.raised.length ? [`Raised most so far: ${topTopics(week.raised)}`] : []),
 ].join("\n");
 
 export default function WeeklySummary({ campaign, strategy }) {

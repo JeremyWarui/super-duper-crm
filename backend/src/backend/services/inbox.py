@@ -24,7 +24,11 @@ from backend.services.audit import record
 from backend.services.errors import Refused
 from backend.services.permissions import MAP, Reach, reach
 
-LOADED = (selectinload(InboxItem.volunteer), selectinload(InboxItem.owner))
+LOADED = (
+    selectinload(InboxItem.volunteer),
+    selectinload(InboxItem.owner),
+    selectinload(InboxItem.ward),
+)
 
 
 async def add(session: AsyncSession, campaign_id: uuid.UUID, kind: InboxKind, **fields) -> None:
@@ -68,6 +72,8 @@ def read(item: InboxItem) -> InboxRead:
         name=name,
         contact=contact,
         body=body,
+        topic=item.topic,
+        ward_name=item.ward.name if item.ward else "",
         status=item.status,
         note=item.note,
         owner=item.owner_id,

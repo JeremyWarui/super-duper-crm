@@ -36,7 +36,10 @@ CAMPAIGN_VOLUNTEER_WORDING = (
 )
 
 # The website's question form.
-QUESTION_WORDING = "I agree that the campaign may keep my name, contact and question to answer me."
+QUESTION_WORDING = (
+    "I agree that the campaign may keep my name, contact, ward and question to answer me and to "
+    "see what each ward needs."
+)
 
 # The website's news sign-up, shown on the form and recorded with each sign-up.
 SUBSCRIBE_WORDING = (

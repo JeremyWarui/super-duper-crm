@@ -33,6 +33,7 @@ from backend.services.consent import QUESTION_WORDING
 from backend.services.errors import Refused
 from backend.services.ratelimit import RateLimit
 from backend.services.sms import require_phone
+from backend.services.targets import ward_in_area
 
 router = APIRouter(prefix="/website", tags=["website"])
 
@@ -125,17 +126,21 @@ async def ask(payload: QuestionCreate, request: Request, session: SessionDep) ->
     """A question or an issue for the campaign, put in its inbox."""
     check(QUESTIONS, request, "Too many questions from this device; try later.")
     contact, _ = _contact(payload.contact.strip())
-    campaign_id = (await campaign_page.campaign(session)).id
-    access = await workspace_access(session, campaign_id)
+    campaign = await campaign_page.campaign(session)
+    access = await workspace_access(session, campaign.id)
     if not access.open:
         raise Refused(access.reason)
+    if payload.ward is not None and not await ward_in_area(session, campaign, payload.ward):
+        raise Refused("Pick a ward inside the seat this candidate is vying for.")
     await inbox.add(
         session,
-        campaign_id,
+        campaign.id,
         InboxKind.QUESTION,
         name=payload.name,
         contact=contact,
         body=payload.question.strip(),
+        topic=payload.topic,
+        ward_id=payload.ward,
         consent_wording=QUESTION_WORDING,
     )
     return Received(message=ASKED)

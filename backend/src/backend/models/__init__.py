@@ -43,6 +43,7 @@ from backend.models.enums import (
     Seat,
     SupportLevel,
     TargetReliability,
+    Topic,
     TurnoutScenario,
     UserRole,
     VolunteerArea,
@@ -162,6 +163,7 @@ __all__ = [
     "UserRole",
     "Ward",
     "TargetReliability",
+    "Topic",
     "TurnoutScenario",
     "unit_key",
 ]

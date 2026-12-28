@@ -1028,6 +1028,8 @@
       "name",
       "contact",
       "body",
+      "topic",
+      "ward_name",
       "status",
       "note",
       "owner",
@@ -1039,7 +1041,8 @@
     "GET /api/campaigns/{campaign_id}/weekly/": [
       "this_week",
       "last_week",
-      "inbox_open"
+      "inbox_open",
+      "raised"
     ]
   },
   "nested_reads": {
@@ -1231,6 +1234,11 @@
       "code",
       "change",
       "detail"
+    ],
+    "GET /api/campaigns/{campaign_id}/weekly/.raised": [
+      "topic",
+      "ward_name",
+      "count"
     ],
     "GET /api/campaigns/{campaign_id}/weekly/.this_week": [
       "contacts",
@@ -1742,6 +1750,8 @@
       "name",
       "contact",
       "question",
+      "topic",
+      "ward",
       "consent_given"
     ]
   },

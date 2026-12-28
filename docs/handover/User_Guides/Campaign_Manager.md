@@ -117,6 +117,9 @@ campaign."
 On **Overview**, **This week** compares the last 7 days with the 7 before. Press **Copy summary** or
 **Share on WhatsApp** to send it to the candidate.
 
+**What people raise**, on the same page, counts the questions sent on the website by topic or by ward.
+Only people who used the form are counted, so read it as a guide, not a poll.
+
 ### Give paid work and pay for it
 
 1. Press **Assign work** (on **Assignments**, or on a mobilizer or agent row), or **Assign** on
