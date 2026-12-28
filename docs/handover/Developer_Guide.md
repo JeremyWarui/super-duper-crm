@@ -84,8 +84,8 @@ npm run dev                       # http://localhost:5173, proxies /api to port 
 ```
 
 `uv run campaign-crm --help` lists every command (seed, seed-results, demo, demo-install,
-demo-comms, createuser, setup-token, sms-worker, make-vapid-keys, backup, restore, export, the
-imports and the admin operations).
+demo-comms, demo-questions, createuser, setup-token, sms-worker, make-vapid-keys, backup,
+restore, export, the imports and the admin operations).
 
 ## One installation, one campaign
 
@@ -104,6 +104,7 @@ MCA race) by each one's share of where the votes were cast.
 uv run campaign-crm demo [--password <shared>]                 # the Roysambu MP demo
 uv run campaign-crm demo-install --password <12+ characters>   # an empty database as the hosted demo
 uv run campaign-crm demo-comms --phone <a> --phone <b>         # two consenting contacts and two drafts
+uv run campaign-crm demo-questions                             # ten made-up questions; --clear removes them
 ```
 
 `demo-comms` adds two contacts on the given phones in a ward with nobody else, a draft without

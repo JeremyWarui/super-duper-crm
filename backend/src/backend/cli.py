@@ -18,6 +18,7 @@ from backend.seed import demo_aspirant
 from backend.seed.demo import seed_demo
 from backend.seed.demo_comms import seed_demo_texting
 from backend.seed.demo_laikipia import LAIKIPIA
+from backend.seed.demo_questions import seed_demo_questions
 from backend.seed.history import RESULTS_CSV, import_results
 from backend.seed.reference import (
     CAW_CSV,
@@ -110,6 +111,13 @@ async def _demo_comms(args: argparse.Namespace, session: AsyncSession) -> int:
     print(f"  Contacts: {', '.join(summary.phones)}")
     print("  Drafts: one without the candidate's name (approval is refused),")
     print(f"  and one signed {summary.candidate} (approval sends it).")
+    return 0
+
+
+async def _demo_questions(args: argparse.Namespace, session: AsyncSession) -> int:
+    """Made-up questions in the public inbox, or none of them with --clear."""
+    count = await seed_demo_questions(session, clear=args.clear)
+    print(f"Sample questions in the public inbox: {count}")
     return 0
 
 
@@ -418,6 +426,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     demo_comms = command("demo-comms", _demo_comms, "add the texting demo's contacts and drafts")
     demo_comms.add_argument("--phone", action="append", required=True, help="a demo phone; twice")
+    questions = command(
+        "demo-questions", _demo_questions, "put made-up questions in the demo's public inbox"
+    )
+    questions.add_argument("--clear", action="store_true", help="only remove them")
 
     command("make-vapid-keys", _make_vapid_keys, "print a new key pair for call alerts")
 

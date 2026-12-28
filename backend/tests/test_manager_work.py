@@ -426,6 +426,23 @@ async def test_questions_are_counted_by_topic_and_ward(
     ]
 
 
+async def test_sample_questions_are_replaced_and_cleared_leaving_real_ones(
+    client: httpx.AsyncClient, session: AsyncSession, world: World, site: None
+) -> None:
+    from backend.seed.demo_questions import QUESTIONS, seed_demo_questions
+
+    await client.post("/api/website/questions/", json=ASK)
+
+    async def names() -> list[str]:
+        return list(await session.scalars(select(InboxItem.name)))
+
+    await seed_demo_questions(session)
+    await seed_demo_questions(session)
+    assert len(await names()) == len(QUESTIONS) + 1
+    await seed_demo_questions(session, clear=True)
+    assert await names() == [ASK["name"]]
+
+
 async def test_a_list_is_checked_then_imported_skipping_numbers_already_there(
     client: httpx.AsyncClient, session: AsyncSession, world: World
 ) -> None:

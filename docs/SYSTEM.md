@@ -527,7 +527,7 @@ The command line `campaign-crm` (`cli.py`) runs the same services: `seed`, `seed
 `setup-token`, `createuser`, `users`, `campaign`, `reset-password`, `set-email`, `activate`,
 `deactivate`, `add-member`, `remove-member`, `rename-campaign`, `delete-campaign`,
 `import-boundaries`, `import-register`, `export`, `backup`, `restore`, `reset-database`,
-`sms-worker`, `make-vapid-keys`, and the demo commands `demo`, `demo-install` and `demo-comms`.
+`sms-worker`, `make-vapid-keys`, and the demo commands `demo`, `demo-install`, `demo-comms` and `demo-questions`.
 
 ---
 
