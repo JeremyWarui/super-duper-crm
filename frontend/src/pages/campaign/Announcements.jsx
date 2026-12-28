@@ -13,7 +13,7 @@ import { LoadingText } from "@/components/ui/loading-text";
 import { formatDateTime } from "@/lib/format";
 import { placeOf, UnitSelect, useUnitOptions } from "./UnitSelect";
 
-const SENDERS = ["candidate", "manager", "comms", "coordinator"];
+export const SENDERS = ["candidate", "manager", "comms", "coordinator"];
 
 export default function Announcements({ campaign, role }) {
   const sender = SENDERS.includes(role);
@@ -94,7 +94,7 @@ function Feed({ campaign }) {
               {a.read_by_me === false ? <Badge tone="ok">New</Badge> : null}
               <Badge tone="stone">{a.unit}</Badge>
             </div>
-            <p className="whitespace-pre-line text-ui text-text-2">{a.body}</p>
+            <p className="whitespace-pre-line text-ui text-text-2"><Linked text={a.body} /></p>
             <div className="flex flex-wrap items-center justify-between gap-2 text-small text-muted-foreground">
               <span>{a.author} · {formatDateTime(a.created_at)}</span>
               {a.recipients != null ? <Receipt read={a.read} of={a.recipients} /> : null}
@@ -104,6 +104,13 @@ function Feed({ campaign }) {
       </ul>
     </Card>
   );
+}
+
+/** `text` with its web links made tappable. */
+function Linked({ text }) {
+  return text.split(/(https?:\/\/\S+)/).map((part, n) => (
+    n % 2 ? <a key={n} href={part} target="_blank" rel="noreferrer" className="break-all font-semibold">{part}</a> : part
+  ));
 }
 
 /** "Read by 3 of 5" with a bar. */

@@ -133,7 +133,7 @@ function Shell({ campaign, role, where }) {
           <CallAlerts />
           {((role === "mobilizer" && page !== "notifications") || (role === "coordinator" && page === "overview")) && <YourWard campaign={campaign} role={role} />}
           <Page campaign={campaign} role={role} onModal={setModal} />
-          {modal && <CampaignModal modal={modal} campaign={campaign} role={role} onClose={() => setModal(null)} />}
+          {modal && <CampaignModal modal={modal} campaign={campaign} role={role} onModal={setModal} onClose={() => setModal(null)} />}
         </AppPage>
         {phone && FIELD_ROLES.includes(role) && <FieldTabs items={groups.flatMap((g) => g.items).filter((i) => i.to !== "/campaign/notifications")} />}
       </AppLayout>

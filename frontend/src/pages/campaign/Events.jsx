@@ -27,7 +27,7 @@ function Figure({ label, value }) {
   );
 }
 
-function EventCard({ event: e, onRecord, onInvite, onQr, onAssign, onWebsite }) {
+function EventCard({ event: e, onRecord, onInvite, onQr, onAssign, onWebsite, onShare }) {
   const done = e.status === "done";
   const day = dayOf(e);
   const rate = e.number_attended > 0 ? ` (${Math.round((e.signups / e.number_attended) * 100)}%)` : "";
@@ -51,12 +51,13 @@ function EventCard({ event: e, onRecord, onInvite, onQr, onAssign, onWebsite }) 
         <Badge tone={done ? "ok" : "warn"}>{done ? "Done" : "Planned"}</Badge>
         {e.published ? <Badge tone="ok">On website</Badge> : null}
       </div>
-      {(onRecord || onInvite || onQr || onAssign || onWebsite) && (
+      {(onRecord || onInvite || onQr || onAssign || onWebsite || onShare) && (
         <div className="flex w-full flex-wrap gap-2 border-t border-line-soft pt-3">
           {!done && onRecord && <Button size="sm" onClick={() => onRecord(e)}>Record</Button>}
           {onInvite && <Button size="sm" variant="quiet" onClick={() => onInvite(e)}>Invite</Button>}
           {onQr && e.signup_code && <Button size="sm" variant="quiet" onClick={() => onQr(e)}>{e.signups_open ? "Sign-up QR" : "Closed"}</Button>}
           {onAssign && e.status !== "cancelled" && <Button size="sm" variant="quiet" onClick={() => onAssign(e)} aria-label={`Assign ${e.title}`}>Assign</Button>}
+          {onShare && e.status === "planned" && <Button size="sm" variant="quiet" onClick={() => onShare(e)} aria-label={`Share ${e.title}`}>Share</Button>}
           {onWebsite && !done && <Button size="sm" variant="quiet" onClick={() => onWebsite(e)} aria-label={`Website: ${e.title}`}>Website</Button>}
         </div>
       )}
@@ -112,7 +113,13 @@ export default function Events({ campaign, role, onModal, mine }) {
     const [x, y] = [dayOf(a)?.getTime() ?? Infinity, dayOf(b)?.getTime() ?? Infinity];
     return when === "Upcoming" ? x - y : y - x;
   });
-  const actions = acts ? <Button onClick={() => onModal({ type: "event" })}>Schedule event</Button> : null;
+  const shares = !mine && (acts || PUBLISHERS.includes(role));
+  const actions = shares ? (
+    <>
+      <Button variant="quiet" onClick={() => onModal({ type: "share" })}>Share a post</Button>
+      {acts && <Button onClick={() => onModal({ type: "event" })}>Schedule event</Button>}
+    </>
+  ) : acts ? <Button onClick={() => onModal({ type: "event" })}>Schedule event</Button> : null;
   return (
     <>
       <SlottedHeader context={mine ? "My work" : "Field"} title={mine ? "My events" : "Events"} sub="Rallies and meetings, with mobilization counts." actions={actions} />
@@ -128,6 +135,7 @@ export default function Events({ campaign, role, onModal, mine }) {
               onInvite={acts ? (ev) => onModal({ type: "invite", event: ev }) : undefined}
               onQr={acts ? (ev) => onModal({ type: "qr", event: ev }) : undefined}
               onAssign={ASSIGNERS.includes(role) && !mine ? (ev) => onModal({ type: "assign-work", event: ev }) : undefined}
+              onShare={shares ? (ev) => onModal({ type: "share", event: ev }) : undefined}
               onWebsite={PUBLISHERS.includes(role) && !mine ? (ev) => onModal({ type: "event-website", event: ev }) : undefined} />
           ))}
           {rows.length === 0 && <p className="text-muted-foreground">{when === "Upcoming" ? "Nothing planned yet." : "No past events yet."}</p>}
